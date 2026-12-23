@@ -1,0 +1,126 @@
+[
+  {
+    "region": "北京",
+    "url": "/beijing.shtml"
+  },
+  {
+    "region": "上海",
+    "url": "/shanghai.shtml"
+  },
+  {
+    "region": "江苏",
+    "url": "/jiangsu.shtml"
+  },
+  {
+    "region": "天津",
+    "url": "/tianjin.shtml"
+  },
+  {
+    "region": "重庆",
+    "url": "/chongqing.shtml"
+  },
+  {
+    "region": "江西",
+    "url": "/jiangxi.shtml"
+  },
+  {
+    "region": "辽宁",
+    "url": "/liaoning.shtml"
+  },
+  {
+    "region": "安徽",
+    "url": "/anhui.shtml"
+  },
+  {
+    "region": "内蒙古",
+    "url": "/neimenggu.shtml"
+  },
+  {
+    "region": "福建",
+    "url": "/fujian.shtml"
+  },
+  {
+    "region": "宁夏",
+    "url": "/ningxia.shtml"
+  },
+  {
+    "region": "甘肃",
+    "url": "/gansu.shtml"
+  },
+  {
+    "region": "青海",
+    "url": "/qinghai.shtml"
+  },
+  {
+    "region": "广东",
+    "url": "/guangdong.shtml"
+  },
+  {
+    "region": "山东",
+    "url": "/shandong.shtml"
+  },
+  {
+    "region": "广西",
+    "url": "/guangxi.shtml"
+  },
+  {
+    "region": "山西",
+    "url": "/shanxi.shtml"
+  },
+  {
+    "region": "贵州",
+    "url": "/guizhou.shtml"
+  },
+  {
+    "region": "陕西",
+    "url": "/shanxi-3.shtml"
+  },
+  {
+    "region": "海南",
+    "url": "/hainan.shtml"
+  },
+  {
+    "region": "四川",
+    "url": "/sichuan.shtml"
+  },
+  {
+    "region": "河北",
+    "url": "/hebei.shtml"
+  },
+  {
+    "region": "西藏",
+    "url": "/xizang.shtml"
+  },
+  {
+    "region": "河南",
+    "url": "/henan.shtml"
+  },
+  {
+    "region": "新疆",
+    "url": "/xinjiang.shtml"
+  },
+  {
+    "region": "黑龙江",
+    "url": "/heilongjiang.shtml"
+  },
+  {
+    "region": "吉林",
+    "url": "/jilin.shtml"
+  },
+  {
+    "region": "云南",
+    "url": "/yunnan.shtml"
+  },
+  {
+    "region": "湖北",
+    "url": "/hubei.shtml"
+  },
+  {
+    "region": "浙江",
+    "url": "/zhejiang.shtml"
+  },
+  {
+    "region": "湖南",
+    "url": "/hunan.shtml"
+  }
+]

@@ -1,0 +1,9 @@
+node_modules
+.next
+out
+.env*
+*.log
+*.tsbuildinfo
+.taste-skill
+.DS_Store
+next-env.d.ts
