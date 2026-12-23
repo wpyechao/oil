@@ -75,4 +75,4 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - 60s 模块上游 `fetch` 无超时，由 `oil.ts` 的 `withTimeout` 兜底；超时后的后台请求可能仍在跑，别调高自动刷新频率。
 - 解析依赖省页旧 DOM，源站改版会失败 → 回退 last-good 缓存并展示 stale 横幅；届时更新 vendor 模块或改用官方源。
 - 预测/置信度都非官方口径；要严谨可加发改委通知校验、机构预测对比。
-- 当前目录不是 git 仓库（截至 2026-12-23 未 `git init`）。
+- Git 仓库：`https://github.com/wpyechao/oil.git`，默认/跟踪分支 `main`，仓库级身份 `wpyechao <37333513+wpyechao@users.noreply.github.com>`；已推送到 `origin/main`。提交信息用中文，用户说“提交代码”= commit + push。
