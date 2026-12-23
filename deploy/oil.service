@@ -1,0 +1,15 @@
+[Unit]
+Description=Love Oil (Next.js)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/oil
+Environment=NODE_ENV=production
+ExecStart=/usr/local/bin/node /opt/oil/node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3002
+Restart=always
+RestartSec=5
+MemoryMax=1000M
+
+[Install]
+WantedBy=multi-user.target

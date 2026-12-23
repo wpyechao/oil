@@ -76,3 +76,11 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - 解析依赖省页旧 DOM，源站改版会失败 → 回退 last-good 缓存并展示 stale 横幅；届时更新 vendor 模块或改用官方源。
 - 预测/置信度都非官方口径；要严谨可加发改委通知校验、机构预测对比。
 - Git 仓库：`https://github.com/wpyechao/oil.git`，默认/跟踪分支 `main`，仓库级身份 `wpyechao <37333513+wpyechao@users.noreply.github.com>`；已推送到 `origin/main`。提交信息用中文，用户说“提交代码”= commit + push。
+
+## 线上部署（ECS）
+- 公网入口：`https://oil.impyc.cn:8443`；SSH 别名 `fund-ecs`（`root@47.117.183.134`）。阿里云 DNS `oil` A 记录已指向 `47.117.183.134`（TTL 600，`impyc.cn` 区，acme.sh `dns_ali` 凭据在 `/root/.acme.sh/account.conf` 的 `SAVED_Ali_Key/Secret`，别打印）。
+- 目录：`/opt/oil`，`git clone https://github.com/wpyechao/oil.git`，`origin/main`；ECS 可直连 GitHub（HTTPS 与 `ssh.github.com:443` 都通）。
+- systemd：`oil.service` → `/usr/local/bin/node /opt/oil/node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3002`（`MemoryMax=1000M`）。`3001` 属 `fund-genius`，别占；ECS 只有 1.7G 内存 + 4G swap，不要并发跑构建。
+- Nginx：`/etc/nginx/conf.d/oil.conf`，`8443 ssl` 反代 `127.0.0.1:3002`，`server_name oil.impyc.cn`，`proxy_read_timeout 90s`（31 省并发抓取较慢）；证书 `/etc/nginx/certs/oil-impyc.crt` / `.key`，`/root/.acme.sh/acme.sh --issue --dns dns_ali -d oil.impyc.cn --keylength ec-256` 后用 `--install-cert ... --reloadcmd "systemctl reload nginx"` 安装，acme cron 自动续期。同机 `fund-genius`、`ha`、`vr` 共用 8443，别动它们配置；443 不启用。
+- 部署脚本：仓库 `deploy/deploy-remote.sh`（首次 `git clone` 后执行 `ssh fund-ecs "bash /opt/oil/deploy/deploy-remote.sh"`；脚本依次 git fetch/pull、npm ci、build、缺证书才签、安装 `deploy/oil.service` 与 `deploy/nginx-oil.conf`、重启服务并轮询 `127.0.0.1:3002/api/oil` 与 `https://oil.impyc.cn:8443/api/oil` 返回 200）。本地改动先 commit + push，再上 ECS 跑脚本。
+- 验证：本机 `Invoke-WebRequest https://oil.impyc.cn:8443/` 与 `/api/oil`（31 省、`stale` 非 true）；ECS 上 `curl -s http://127.0.0.1:3002/api/oil`、`journalctl -u oil -n 50`。
