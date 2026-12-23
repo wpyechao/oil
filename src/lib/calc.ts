@@ -2,8 +2,6 @@ import type { FuelGrade, OilSnapshot, Trend, TrendDirection } from './types'
 
 export const ADJUST_WINDOW_DAYS = 14
 export const ADJUST_WINDOW_MS = ADJUST_WINDOW_DAYS * 24 * 60 * 60 * 1000
-export const CONFIDENCE_FLOOR = 55
-export const CONFIDENCE_CEIL = 95
 export const AVG_FUEL_PER_100KM = 7.8
 
 export type DueTag = '今天' | '明天' | '后天'
@@ -11,7 +9,6 @@ export type DueTag = '今天' | '明天' | '后天'
 export type WindowClock = {
   remainingMs: number
   elapsedRatio: number
-  confidence: number
   passed: boolean
 }
 
@@ -48,11 +45,8 @@ export function getWindowClock(nextISO: string | null | undefined, nowMs: number
   const passed = rawRemaining <= 0
   const remainingMs = Math.max(0, rawRemaining)
   const elapsedRatio = passed ? 1 : clamp01(1 - remainingMs / ADJUST_WINDOW_MS)
-  const confidence = passed
-    ? CONFIDENCE_CEIL
-    : Math.round(CONFIDENCE_FLOOR + (CONFIDENCE_CEIL - CONFIDENCE_FLOOR) * elapsedRatio)
 
-  return { remainingMs, elapsedRatio, confidence, passed }
+  return { remainingMs, elapsedRatio, passed }
 }
 
 export function splitRemaining(ms: number): CountdownParts {
@@ -99,10 +93,32 @@ function makeRange(a: number, b: number): NumberRange {
   return { min, max, mid: (min + max) / 2 }
 }
 
-export function getCostImpact(trend: Trend | null, gradePrice: number): CostImpact | null {
-  if (!trend || !Number.isFinite(gradePrice) || gradePrice <= 0) return null
+export function getGradeDirection(trend: Trend | null, grade: FuelGrade): TrendDirection {
+  if (!trend) return 'flat'
+  return grade === '0' ? trend.dieselDirection : trend.direction
+}
 
-  if (trend.direction === 'flat') {
+export function getGradeChange(trend: Trend | null, grade: FuelGrade) {
+  if (!trend) return null
+  return trend.literByGrade[grade] ?? null
+}
+
+export function getGradePerTon(trend: Trend | null, grade: FuelGrade): number {
+  if (!trend) return 0
+  return grade === '0' ? trend.dieselChangePerTon : trend.changePerTon
+}
+
+export function getCostImpact(
+  trend: Trend | null,
+  gradePrice: number,
+  grade: FuelGrade = '95',
+): CostImpact | null {
+  if (!trend || !Number.isFinite(gradePrice) || gradePrice <= 0) return null
+  const direction = getGradeDirection(trend, grade)
+  const change = trend.literByGrade[grade]
+  if (!change) return null
+
+  if (direction === 'flat') {
     const zero = { min: 0, max: 0, mid: 0 }
     return {
       direction: 'flat',
@@ -114,8 +130,8 @@ export function getCostImpact(trend: Trend | null, gradePrice: number): CostImpa
     }
   }
 
-  const sign = trend.direction === 'down' ? -1 : 1
-  const perLiter = makeRange(sign * trend.literMin, sign * trend.literMax)
+  const sign = direction === 'down' ? -1 : 1
+  const perLiter = makeRange(sign * change.min, sign * change.max)
   if (perLiter.min === 0 && perLiter.max === 0) return null
 
   const afterMinPrice = Math.max(0.01, gradePrice + perLiter.min)
@@ -125,7 +141,7 @@ export function getCostImpact(trend: Trend | null, gradePrice: number): CostImpa
   const litersNow = 200 / gradePrice
 
   return {
-    direction: trend.direction,
+    direction,
     perLiter,
     cost50: makeRange(perLiter.min * 50, perLiter.max * 50),
     liters200Now: litersNow,

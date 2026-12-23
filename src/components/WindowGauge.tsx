@@ -16,7 +16,7 @@ export default function WindowGauge({ progress, passed }: WindowGaugeProps) {
           {passed ? '已到调价窗口' : '本轮窗口进度'}
           <InfoTip
             side="top"
-            label="按 10 个工作日（约 14 天）调价周期估算的已走进度；成品油调价窗口约每 10 个工作日开启一次。"
+            label="按 10 个工作日调价周期计算已走进度（已计入法定节假日与调休工作日）；成品油调价窗口约每 10 个工作日开启一次。"
           />
         </span>
         <strong>{safe === null ? '—' : `${percent}%`}</strong>

@@ -1182,6 +1182,14 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+.trend__asof {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+
 .trend__empty {
   margin: 0;
   padding: 14px 0;
@@ -1420,7 +1428,6 @@ button:disabled {
 }
 
 .grade__state {
-  margin-top: auto;
   color: var(--muted);
   font-size: 0.7rem;
 }
@@ -1428,6 +1435,34 @@ button:disabled {
 .grade.is-active .grade__state {
   color: var(--accent);
   font-weight: 600;
+}
+
+.grade__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: auto;
+}
+
+.grade__forecast {
+  color: var(--muted);
+  font-family: var(--font-num);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.grade__forecast.is-up {
+  color: var(--up);
+}
+
+.grade__forecast.is-down {
+  color: var(--down);
+}
+
+.grade__forecast.is-flat {
+  color: var(--muted);
 }
 
 /* =========================================================

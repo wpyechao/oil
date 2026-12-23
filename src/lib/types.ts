@@ -57,14 +57,57 @@ export type ProvincePrice = {
 
 export type TrendDirection = 'up' | 'down' | 'flat'
 
+export type GradeChange = {
+  point: number
+  min: number
+  max: number
+}
+
+export type ConfidenceFactor = {
+  key: 'progress' | 'data' | 'threshold' | 'agreement' | 'policy'
+  label: string
+  score: number
+  weight: number
+  note: string
+}
+
+export type OfficialTrendMeta = {
+  date: string
+  url: string
+  kind: 'normal' | 'controlled' | 'flat'
+  mechanismGasPerTon: number
+  mechanismDieselPerTon: number
+  actualGasPerTon: number
+  actualDieselPerTon: number
+}
+
 export type Trend = {
   nextLabel: string
   nextISO: string
   direction: TrendDirection
   directionLabel: string
   changePerTon: number
+  dieselDirection: TrendDirection
+  dieselDirectionLabel: string
+  dieselChangePerTon: number
   literMin: number
   literMax: number
+  literByGrade: Record<FuelGrade, GradeChange>
+  perTonMin: number
+  perTonMax: number
+  dieselPerTonMin: number
+  dieselPerTonMax: number
+  status: 'forecast' | 'official'
+  source: 'model' | 'official'
+  confidence: number
+  confidenceFactors: ConfidenceFactor[]
+  confidenceSummary: string
+  asOf: string
+  asOfLabel: string
+  elapsedWorkdays: number
+  totalWorkdays: number
+  official?: OfficialTrendMeta
+  stale?: boolean
   raw: string
 }
 

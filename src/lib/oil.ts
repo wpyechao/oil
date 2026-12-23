@@ -1,15 +1,15 @@
 import { serviceFuelPrice } from '@/modules/fuel-price/fuel-price.module'
+import { buildTrend } from '@/lib/trend'
 import {
   PROVINCE_NAMES,
   type FuelGrade,
   type OilSnapshot,
   type ProvincePrice,
   type Trend,
-  type TrendDirection,
 } from './types'
 
 export const SOURCE_URL = 'http://www.qiyoujiage.com/'
-const CACHE_TTL_MS = 10 * 60 * 1000
+const CACHE_TTL_MS = 30 * 60 * 1000
 const REGION_TIMEOUT_MS = 10_000
 
 type SixtyItem = {
@@ -18,18 +18,8 @@ type SixtyItem = {
   price_desc?: unknown
 }
 
-type SixtyTrend = {
-  next_adjustment_date?: unknown
-  direction?: unknown
-  change_ton?: unknown
-  change_liter_min?: unknown
-  change_liter_max?: unknown
-  description?: unknown
-}
-
 type SixtyData = {
   region?: unknown
-  trend?: SixtyTrend | null
   items?: SixtyItem[]
   link?: unknown
   updated?: unknown
@@ -48,13 +38,18 @@ type FakeCtx = {
   response: { body?: unknown }
 }
 
-type CacheEntry = {
-  data: OilSnapshot
-  fetchedAtMs: number
+type RetailData = {
+  source: 'qiyoujiage.com'
+  via: '60s'
+  sourceUrl: string
+  fetchedAt: string
+  updatedLabel: string
+  provinces: ProvincePrice[]
 }
 
 type OilGlobal = typeof globalThis & {
-  __oilSnapshotCache?: CacheEntry
+  __oilRetailCache?: { data: RetailData; fetchedAtMs: number }
+  __oilTrendCache?: { data: Trend; fetchedAtMs: number }
 }
 
 const toNumber = (value: unknown): number => {
@@ -92,56 +87,6 @@ function formatShanghaiLabel(date: Date): string {
   return `${parts.year}-${pad2(parts.month)}-${pad2(parts.day)} ${pad2(parts.hour)}:${pad2(parts.minute)}`
 }
 
-function resolveAdjustmentISO(month: number, day: number, hour: number, now: Date): string {
-  const current = shanghaiParts(now)
-  const build = (year: number) => {
-    const extraDay = hour === 24 ? 1 : 0
-    return new Date(
-      Date.UTC(year, month - 1, day + extraDay, hour % 24, 0, 0) - 8 * 60 * 60 * 1000,
-    )
-  }
-
-  let candidate = build(current.year)
-  if (candidate.getTime() <= now.getTime()) {
-    candidate = build(current.year + 1)
-  }
-  return candidate.toISOString()
-}
-
-function parseSixtyTrend(raw: SixtyTrend | null | undefined, now: Date): Trend | null {
-  if (!raw) return null
-
-  const dateMatch = String(raw.next_adjustment_date ?? '').match(
-    /(\d{1,2})\s*月\s*(\d{1,2})\s*日\s*(\d{1,2})\s*时/,
-  )
-  if (!dateMatch) return null
-
-  const month = Number(dateMatch[1])
-  const day = Number(dateMatch[2])
-  const hour = Number(dateMatch[3])
-  if (!month || month > 12 || !day || day > 31 || Number.isNaN(hour)) return null
-
-  const directionText = String(raw.direction ?? '')
-  const direction: TrendDirection =
-    directionText === '上调' ? 'up' : directionText === '下调' ? 'down' : 'flat'
-
-  const literA = Math.max(0, toNumber(raw.change_liter_min) || 0)
-  const literB = Math.max(0, toNumber(raw.change_liter_max) || 0)
-  const literMin = Math.min(literA, literB)
-  const literMax = Math.max(literA, literB)
-
-  return {
-    nextLabel: `${month}月${day}日 ${hour === 24 ? '24:00' : `${pad2(hour)}:00`}`,
-    nextISO: resolveAdjustmentISO(month, day, hour, now),
-    direction,
-    directionLabel: direction === 'up' ? '上调' : direction === 'down' ? '下调' : '搁浅',
-    changePerTon: direction === 'flat' ? 0 : Math.abs(toNumber(raw.change_ton) || 0),
-    literMin: direction === 'flat' ? 0 : literMin,
-    literMax: direction === 'flat' ? 0 : literMax,
-    raw: String(raw.description ?? ''),
-  }
-}
-
 function mapItems(items: SixtyItem[] | undefined): Record<FuelGrade, number> | null {
   if (!items?.length) return null
 
@@ -169,10 +114,9 @@ function mapItems(items: SixtyItem[] | undefined): Record<FuelGrade, number> | n
   return prices as Record<FuelGrade, number>
 }
 
-async function callSixty(region: string, force: boolean): Promise<SixtyData> {
+async function callSixty(region: string): Promise<SixtyData> {
   const url = new URL('http://60s.local/v2/fuel-price')
   url.searchParams.set('region', region)
-  if (force) url.searchParams.set('force-update', '1')
 
   const ctx: FakeCtx = {
     state: { encoding: 'json' },
@@ -209,7 +153,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
   })
 }
 
-async function buildSnapshot(force: boolean): Promise<OilSnapshot> {
+async function buildRetailSnapshot(): Promise<RetailData> {
   const now = new Date()
   const results = new Map<string, SixtyData>()
   const retryNames: string[] = []
@@ -217,7 +161,7 @@ async function buildSnapshot(force: boolean): Promise<OilSnapshot> {
   await Promise.all(
     PROVINCE_NAMES.map(async (name) => {
       try {
-        const data = await withTimeout(callSixty(name, force), REGION_TIMEOUT_MS, name)
+        const data = await withTimeout(callSixty(name), REGION_TIMEOUT_MS, name)
         results.set(name, data)
       } catch {
         retryNames.push(name)
@@ -227,7 +171,7 @@ async function buildSnapshot(force: boolean): Promise<OilSnapshot> {
 
   for (const name of retryNames) {
     try {
-      const data = await withTimeout(callSixty(name, force), REGION_TIMEOUT_MS, name)
+      const data = await withTimeout(callSixty(name), REGION_TIMEOUT_MS, name)
       results.set(name, data)
     } catch {
       // 保持缺失，统一在下面报错
@@ -240,7 +184,6 @@ async function buildSnapshot(force: boolean): Promise<OilSnapshot> {
   }
 
   const provinces: ProvincePrice[] = []
-  let trend: Trend | null = null
   let latestTs = 0
 
   for (const name of PROVINCE_NAMES) {
@@ -251,7 +194,6 @@ async function buildSnapshot(force: boolean): Promise<OilSnapshot> {
     if (!prices) throw new Error(`${name} 油价字段不完整`)
     provinces.push({ name, prices })
 
-    if (!trend) trend = parseSixtyTrend(data.trend, now)
     const ts = toNumber(data.updated_at)
     if (Number.isFinite(ts) && ts > latestTs) latestTs = ts
   }
@@ -263,24 +205,58 @@ async function buildSnapshot(force: boolean): Promise<OilSnapshot> {
     sourceUrl: SOURCE_URL,
     fetchedAt: fetchedDate.toISOString(),
     updatedLabel: formatShanghaiLabel(fetchedDate),
-    trend,
     provinces,
   }
 }
 
-export async function getOilSnapshot(options?: { force?: boolean }): Promise<OilSnapshot> {
+async function getRetailData(): Promise<{ data: RetailData; stale: boolean }> {
   const g = globalThis as OilGlobal
-  const cached = g.__oilSnapshotCache
-  const fresh = cached && Date.now() - cached.fetchedAtMs < CACHE_TTL_MS
-
-  if (!options?.force && fresh) return cached.data
+  const cached = g.__oilRetailCache
+  if (cached && Date.now() - cached.fetchedAtMs < CACHE_TTL_MS) {
+    return { data: cached.data, stale: false }
+  }
 
   try {
-    const data = await buildSnapshot(Boolean(options?.force))
-    g.__oilSnapshotCache = { data, fetchedAtMs: Date.now() }
-    return data
+    const data = await buildRetailSnapshot()
+    g.__oilRetailCache = { data, fetchedAtMs: Date.now() }
+    return { data, stale: false }
   } catch (error) {
-    if (cached) return { ...cached.data, stale: true }
+    if (cached) return { data: cached.data, stale: true }
     throw error
+  }
+}
+
+async function getTrendData(force: boolean): Promise<Trend | null> {
+  const g = globalThis as OilGlobal
+  const cached = g.__oilTrendCache
+  if (!force && cached && Date.now() - cached.fetchedAtMs < CACHE_TTL_MS) {
+    return cached.data
+  }
+  try {
+    const trend = await buildTrend()
+    if (!trend) throw new Error('调价预测暂不可用')
+    g.__oilTrendCache = { data: trend, fetchedAtMs: Date.now() }
+    return trend
+  } catch {
+    if (!cached) return null
+    if (cached.data.status === 'official') return { ...cached.data, stale: true }
+    return {
+      ...cached.data,
+      stale: true,
+      confidence: Math.min(cached.data.confidence, 60),
+    }
+  }
+}
+
+export async function getOilSnapshot(options?: {
+  force?: boolean
+  forceTrend?: boolean
+}): Promise<OilSnapshot> {
+  const forceTrend = options?.forceTrend ?? options?.force ?? false
+  const [retail, trend] = await Promise.all([getRetailData(), getTrendData(forceTrend)])
+  return {
+    ...retail.data,
+    trend,
+    stale: retail.stale || undefined,
   }
 }

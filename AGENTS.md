@@ -28,18 +28,23 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - 页面内容：全国 31 省 92/95/98/0# 最高零售价、下次调价倒计时与临近「今天/明天/后天」标、预计涨跌（主视觉折合元/L，附元/吨原口径）、估算置信度、加 50L 花费变化、加 200 元油量变化、按 7.8L/100km 换算的多跑/少跑公里数、31 省 92# 排行、7 套皮肤。默认地区浙江、油品 95#；地区与皮肤都在顶部导航栏下拉切换；口径/来源/免责等小字收进 `InfoTip` 图标，页面只留核心数字。
 
 ## 数据链路（关键）
-- `/`（`src/app/page.tsx`，`dynamic = 'force-dynamic'`）→ `src/lib/oil.ts#getOilSnapshot` → 按需引入的 60s 模块 `src/modules/fuel-price/fuel-price.module.ts`（`vikiboss/60s@c09331e`，MIT 原文件）→ 并发抓 31 个省页 `http://www.qiyoujiage.com/{省页}` → `OilSnapshot`。
+- **今日油价（不常变）**：`/`（`src/app/page.tsx`，`dynamic = 'force-dynamic'`）→ `src/lib/oil.ts#getOilSnapshot` → 按需引入的 60s 模块 `src/modules/fuel-price/fuel-price.module.ts`（`vikiboss/60s@c09331e`，MIT 原文件）→ 并发抓 31 个省页 `http://www.qiyoujiage.com/{省页}` → `OilSnapshot.provinces`。`qiyoujiage` 的涨跌文案不再使用。
+- **调价预测（30 分钟级）**：`src/lib/trend/`：`market.ts` 抓新浪实时行情（`hf_OIL` 布伦特、`hf_CL` WTI、`nf_SC0` 上海原油、`USDCNY`）+ 日 K（新浪外盘 `OIL`/`CL`、内盘 `SC0`，6 小时缓存），东财 `push2` 作实时报价兜底；`official.ts` 抓国家发改委新闻发布列表与公告（主源，解析“每吨分别上调/下调 X 元、Y 元”“应上调…调控后实际上调…”与“不作调整”，并记录近 3 条标题里的调控标记），商务部石油市场管理网作备用；`forecast.ts` 按 10 个工作日移动均价测算并生成置信度；`calendar.ts` + `holidays.json` 维护 2024–2027 法定节假日与调休上班日（含调休周末算工作日；每年国务院公布下一年安排后更新，未知年份退化为周一至周五）。
 - **不要整仓引入 60s**（之前复制全仓并装了 wrangler 等一堆依赖，被要求撤回）。只保留：模块原文件、裁剪为 31 省的 `regions.json`、`src/common.ts` 最小适配（chromeUA/buildJson/localeTime）、`src/types/oak.d.ts`（只声明用到的 `RouterMiddleware` 类型）。运行时只多一个依赖 `cheerio`。
-- 缓存：60s 模块自身 1h/省；`oil.ts` 快照缓存 10 分钟（globalThis）；抓取失败回退上次快照并标 `stale: true`；每省 `withTimeout` 10s 且失败重试一次；`/api/oil?refresh=1` 带 `force-update=1` 强刷 31 省（手动按钮用，别自动高频调）。
+- 缓存：`oil.ts` 零售快照与趋势快照分别缓存 **30 分钟**（globalThis）；60s 模块自身 1h/省，所以 30 分钟外层刷新不会重抓省页；`/api/oil?refresh=1` 只强刷趋势预测，不再给 60s 传 `force-update=1`。零售抓取失败回退上次快照并标 `OilSnapshot.stale`；趋势失败回退上次缓存并标 `Trend.stale`（降置信度；官方态不降）；每省 `withTimeout` 10s 且失败重试一次。日 K 单独缓存 6 小时；不落库，重启后重算。
 - 地区映射：`PROVINCE_NAMES`（`src/lib/types.ts`）与 `regions.json` 31 条一一对应。注意：陕西=`/shanxi-3.shtml`、山西=`/shanxi.shtml`。qiyoujiage 首页已改版、没有 `#youjia`；60s 走的是省页旧结构（`#youjia dl`、`#youjiaCont`），**别改成解析首页**。
-- 口径：展示各省最高零售价，不是油站实价；「预计涨跌」是第三方机构测算，非官方，最终以国家发改委公告为准。
+- 预测口径：模型按 10 个工作日窗口（含调休上班周末）对比上轮 10 个工作日原油均价，三源按权重 `布伦特 0.35 / WTI 0.25 / SC 0.40` 合成；系数由 `scripts/backtest-trend.mjs` 用 2024-03 至 2026-12 官方公告正常调价轮回测拟合（汽油：布伦特 61.19、WTI 65.40、SC 8.14；柴油：58.91、62.93、7.83）；50 元/吨搁浅阈值、40/130 美元调控边界做规则处理。回测近端正常轮汽油 MAE 约 42.5 元/吨、柴油约 40.7、方向命中约 94%。官方公告发布后（当日 24:00 前）直接展示官方实际调价（含“调控后实际上调”），生效后切下一轮预测。
+- 每升换算：`GRADE_LITERS_PER_TON`：92# 1388、95# 1360、98# 1330、0# 1176；`Trend.literByGrade` 给出各标号 `{point,min,max}`（正幅度，方向由 `getGradeDirection` 取），区间为按工作日进度的模型误差带，公告态收窄为精确值。
+- 口径：今日油价展示各省最高零售价，不是油站实价；预测非官方，最终以国家发改委公告为准。
 
 ## 计算与置信度（产品定义，非真实概率）
 - `src/lib/calc.ts`
-  - `getWindowClock`：从下次调价 ISO 和当前时间算 14 天窗口进度；`confidence = round(55 + 40 × elapsedRatio)`，过点封顶 95。这是纯展示启发式，无模型/回测，页面已注明「不是模型预测」。
+  - `getWindowClock`：只算倒计时剩余时间、是否过点与自然时间进度（`WindowGauge` 优先用 `Trend.elapsedWorkdays / totalWorkdays` 的真实工作日进度）；置信度不再由前端算，直接取服务端 `Trend.confidence`。
   - `getDueTag(nextISO, nowMs)`：按 Asia/Shanghai 日差返回 `今天/明天/后天/null`，用于 hero 日期旁的 `.due-tag`（当前 12/24 24:00 窗口在 12/23 显示「后天」）。
   - `AVG_FUEL_PER_100KM = 7.8`、`rangeToKm(range)`（`× 100 / 7.8`）：把 200 元油量差换成续航多跑/少跑公里，测算面板第三列展示「续航 · 7.8L/100km」。
-  - `getCostImpact`：按当前选中油品的价格算每升区间、加 50L 花费变化、加 200 元油量变化。颜色：`down` 用 `--down`（绿）、`up` 用 `--up`（红）。预计涨跌主视觉 `.trend__headline` 是大字「预计下调 + 0.25–0.30 元/L」，`.trend__tonnage` 小字保留「约 330 元/吨」。
+  - `getCostImpact(trend, gradePrice, grade)` / `getGradeChange` / `getGradeDirection` / `getGradePerTon`：按选中标号取 `literByGrade` 的每升点值与区间，算加 50L 花费变化、加 200 元油量变化；92/95/98# 用汽油预测与密度，0# 用柴油预测与密度。颜色：`down` 用 `--down`（绿）、`up` 用 `--up`（红）。hero 主视觉按选中标号展示 `预计/官方 + 方向 + 元/L`、下方 `约/官方 X 元/吨`，再下方 `.trend__asof` 展示行情时间与第 N/10 个工作日。
+  - 置信度（`forecast.ts`）：全为服务端返回。五因子权重 `周期进度 45% / 数据质量 20% / 阈值安全 15% / 多源一致 10% / 政策稳定 10%`，加权后再乘工作日进度阻尼 `0.55 + 0.45×p`；预测封顶 92%，政策调控/油价极端/降级源另有上限（调控 60、近三轮有调控 78、接近 40/130 边界 75、触及边界 45、行情降级 60）。官方公告态固定 100%。`Trend.confidenceSummary` 与 `confidenceFactors` 进 InfoTip；每轮可用 `node scripts/backtest-trend.mjs` 重跑校准。
+  - `grade__forecast`：今日油价每个标号价格下方新增小字（`预计下调 0.19 元/L`、`官方下调 …`、`预计搁浅`），在 `.grade__foot` 内，配色走 `--up/--down/muted`。
   - 文案「12月24日24时调整」→ `nextISO = 2026-12-24T16:00:00.000Z`（北京时间 12/25 00:00），`nextLabel = 12月24日 24:00`；年份按上海时区解析，已过则 +1 年。
 - 倒计时客户端每秒 `setInterval`；SSR 首帧显示 `--`，挂载后填充，避免 hydration 不一致。
 
@@ -71,10 +76,11 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - `next.config.ts` 设了 `devIndicators: false`，预览截图里不再有 Next 开发角标。
 
 ## 已知限制 / 待办
-- 未部署、无线上地址；部署需要能访问 `http://www.qiyoujiage.com` 的 Node 运行时（serverless 冷启动会 31 连抓，需评估）；无持久化，调价历史/曲线未做。
+- 调价预测基于公开免费行情接口（新浪主、东财备）与官方公告解析，接口字段/反爬可能变化；失败时回退上次趋势缓存并标 `stale`，无缓存则 `trend: null`（页面显示“预测暂时没算出来”，今日油价不受影响）。
+- 政策调控（如 2026 年多轮“调控后实际上调”）无法由模型提前预测：预测态只能给机制测算值并降置信度，官方公告态展示实际值；`holidays.json` 需每年国务院公布下一年放假安排后补录（当前含 2024–2027），否则新年份按周一至周五近似。
+- 无数据库，缓存都在 `globalThis`，进程重启后首请求会重新抓 31 省 + 官方公告 + 日 K，可能慢几秒；未做调价历史曲线/持久化。
 - 60s 模块上游 `fetch` 无超时，由 `oil.ts` 的 `withTimeout` 兜底；超时后的后台请求可能仍在跑，别调高自动刷新频率。
 - 解析依赖省页旧 DOM，源站改版会失败 → 回退 last-good 缓存并展示 stale 横幅；届时更新 vendor 模块或改用官方源。
-- 预测/置信度都非官方口径；要严谨可加发改委通知校验、机构预测对比。
 - Git 仓库：`https://github.com/wpyechao/oil.git`，默认/跟踪分支 `main`，仓库级身份 `wpyechao <37333513+wpyechao@users.noreply.github.com>`；已推送到 `origin/main`。提交信息用中文，用户说“提交代码”= commit + push。
 
 ## 线上部署（ECS）
