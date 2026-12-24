@@ -11,6 +11,7 @@ import {
   addWorkdays,
   endOfShanghaiDayISO,
   formatShanghaiMonthDay,
+  getUnconfiguredHolidayYears,
   getShanghaiParts,
   isWorkday,
   lastWorkdays,
@@ -228,6 +229,10 @@ function buildForecastTrend(
   const completedDates = todayIsCurrentDay ? elapsedDates.slice(0, -1) : elapsedDates
   const liveDays = TOTAL_WORKDAYS - completedDates.length
   const baselineDates = lastWorkdays(official.date, TOTAL_WORKDAYS)
+  const missingHolidayYears = getUnconfiguredHolidayYears(
+    baselineDates[0] ?? official.date,
+    nextDate,
+  )
 
   const available: {
     anchor: AnchorConfig
@@ -351,15 +356,26 @@ function buildForecastTrend(
     }
   }
 
+  // 新年度节假日安排还没补录时，工作日窗口只能按周一至周五近似
+  const calendarScore = missingHolidayYears.length > 0 ? 20 : 100
+  const calendarNote =
+    missingHolidayYears.length > 0
+      ? `${missingHolidayYears.map((year) => `${year} 年`).join('、')}节假日未配置，工作日按周一至周五近似`
+      : '本轮窗口年份节假日已配置'
+
   const progressScore = 20 + 80 * progress
   const weighted =
-    0.45 * progressScore +
+    0.4 * progressScore +
     0.2 * dataScore +
     0.15 * thresholdScore +
     0.1 * agreementScore +
-    0.1 * policyScore
+    0.1 * policyScore +
+    0.05 * calendarScore
   const damping = 0.55 + 0.45 * progress
-  const forecastCap = Math.min(policyCap ?? 92, degraded ? 60 : 92)
+  const forecastCap = Math.min(
+    policyCap ?? 92,
+    degraded || missingHolidayYears.length > 0 ? 60 : 92,
+  )
   const confidence = clamp(Math.round(weighted * damping), 15, forecastCap)
 
   const factors: ConfidenceFactor[] = [
@@ -367,7 +383,7 @@ function buildForecastTrend(
       key: 'progress',
       label: '周期进度',
       score: Math.round(progressScore),
-      weight: 45,
+      weight: 40,
       note: `第 ${elapsedWorkdays}/${TOTAL_WORKDAYS} 个工作日`,
     },
     {
@@ -401,11 +417,22 @@ function buildForecastTrend(
       weight: 10,
       note: policyNote,
     },
+    {
+      key: 'calendar',
+      label: '节假日日历',
+      score: calendarScore,
+      weight: 5,
+      note: calendarNote,
+    },
   ]
   const factorSummary = factors
     .map((item) => `${item.label} ${item.score}×${item.weight}%`)
     .join(' + ')
-  const confidenceSummary = `置信度 ${confidence}%：${factorSummary}；按工作日进度 ${Math.round(progress * 100)}% 校准。仅作模型可信度参考，非官方概率。`
+  const calendarSummary =
+    missingHolidayYears.length > 0
+      ? `${missingHolidayYears.map((year) => `${year} 年`).join('、')}节假日未配置，工作日按周一至周五近似，置信度已下调。`
+      : ''
+  const confidenceSummary = `置信度 ${confidence}%：${factorSummary}；按工作日进度 ${Math.round(progress * 100)}% 校准。${calendarSummary}仅作模型可信度参考，非官方概率。`
 
   const asOfMs =
     available
@@ -433,6 +460,7 @@ function buildForecastTrend(
     confidence,
     confidenceFactors: factors,
     confidenceSummary,
+    ...(missingHolidayYears.length > 0 ? { missingHolidayYears } : {}),
     asOf: new Date(asOfMs).toISOString(),
     asOfLabel: formatAsOfLabel(asOfMs),
     elapsedWorkdays,

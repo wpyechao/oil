@@ -2,6 +2,9 @@ import holidayData from './holidays.json' with { type: 'json' }
 
 const HOLIDAYS = new Set(holidayData.holidays)
 const MAKEUPS = new Set(holidayData.makeups)
+const CONFIGURED_YEARS = new Set(
+  [...HOLIDAYS, ...MAKEUPS].map((date) => Number(date.slice(0, 4))),
+)
 const DAY_MS = 86_400_000
 
 /** 成品油调价周期：每 10 个工作日一个窗口。 */
@@ -86,6 +89,16 @@ export function isWorkday(date: string): boolean {
   if (MAKEUPS.has(date)) return true
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay()
   return weekday >= 1 && weekday <= 5
+}
+
+/** 指定日期区间（含首尾）内没有配置任何节假日/调休安排的年份。 */
+export function getUnconfiguredHolidayYears(fromDate: string, toDate: string): number[] {
+  if (toDate < fromDate) return []
+  const years: number[] = []
+  for (let year = Number(fromDate.slice(0, 4)); year <= Number(toDate.slice(0, 4)); year += 1) {
+    if (!CONFIGURED_YEARS.has(year)) years.push(year)
+  }
+  return years
 }
 
 /** 返回 (afterExclusive, toInclusive] 区间内的全部工作日。 */

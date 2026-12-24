@@ -339,13 +339,14 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
                         }
                       />
                     </h2>
-                    <p>
+                    <p className={gradeView?.calendarWarning ? 'confidence__warn' : undefined}>
                       {gradeView?.status === 'official'
                         ? '以官方公告为准，不再估算'
                         : gradeView
-                          ? gradeView.stale
-                            ? '行情源降级，已下调置信度'
-                            : '按工作日进度、数据质量与政策风险综合评估'
+                          ? (gradeView.calendarWarning ??
+                            (gradeView.stale
+                              ? '行情源降级，已下调置信度'
+                              : '按工作日进度、数据质量与政策风险综合评估'))
                           : '等待预测数据'}
                     </p>
                   </div>

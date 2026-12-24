@@ -1270,6 +1270,11 @@ button:disabled {
   margin-bottom: 0;
 }
 
+.confidence__text .confidence__warn {
+  color: var(--up);
+  font-weight: 650;
+}
+
 /* =========================================================
    Panels
    ========================================================= */

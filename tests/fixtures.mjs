@@ -16,10 +16,11 @@ export function weekdaysAfter(startExclusive, count) {
   return dates
 }
 
-/** 生成覆盖 2026 全年每个周一至周五的三源日 K，公告日前用 before、之后用 after。 */
+/** 生成覆盖公告日当年与次年每个周一至周五的三源日 K，公告日前用 before、之后用 after。 */
 export function seriesAround(officialDate, before, after) {
   const dates = []
-  for (let date = '2026-01-01'; date <= '2026-12-31'; date = nextDate(date)) {
+  const startYear = Number(officialDate.slice(0, 4))
+  for (let date = `${startYear}-01-01`; date <= `${startYear + 1}-12-31`; date = nextDate(date)) {
     const weekday = new Date(`${date}T00:00:00Z`).getUTCDay()
     if (weekday >= 1 && weekday <= 5) dates.push(date)
   }

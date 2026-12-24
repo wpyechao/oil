@@ -91,8 +91,11 @@ test('预测：周期第 9/10 个工作日按三源移动均价测算', () => {
   assert.equal(trend.gas.direction, 'down')
   assert.ok(trend.gas.changePerTon > 250 && trend.gas.changePerTon < 320, `changePerTon=${trend.gas.changePerTon}`)
   assert.equal(trend.confidence, 92)
-  assert.equal(trend.confidenceFactors.length, 5)
+  assert.equal(trend.confidenceFactors.length, 6)
   assert.equal(trend.confidenceFactors.find((item) => item.key === 'data')?.note, '3/3 路行情可用，2 路为实时报价')
+  assert.equal(trend.confidenceFactors.find((item) => item.key === 'calendar')?.score, 100)
+  assert.equal(trend.confidenceFactors.find((item) => item.key === 'calendar')?.note, '本轮窗口年份节假日已配置')
+  assert.equal(trend.missingHolidayYears, undefined)
   assert.ok(trend.confidenceSummary.startsWith('置信度 92%：'))
   assert.ok(trend.gas.perTonMin <= trend.gas.changePerTon && trend.gas.changePerTon <= trend.gas.perTonMax)
   assert.ok(trend.literByGrade['95'].min <= trend.literByGrade['95'].point)
@@ -224,4 +227,45 @@ test('节假日与调休上班日计入 10 个工作日窗口', () => {
   assert.equal(trend.elapsedWorkdays, 7)
   assert.equal(trend.nextLabel, '10月20日 24:00')
   assert.equal(trend.nextISO, '2026-10-20T16:00:00.000Z')
+})
+
+test('2028 年节假日未配置：置信度下调并带出提醒', () => {
+  const official = normalAnnouncement({
+    date: '2027-12-23',
+    effectiveISO: '2027-12-23T16:00:00.000Z',
+  })
+  const market = marketFixture({
+    officialDate: '2027-12-23',
+    before: { brent: 70, wti: 70, sc: 500 },
+    after: { brent: 65, wti: 65, sc: 470 },
+    today: '2028-01-04',
+    live: { brent: 65, wti: 65 },
+  })
+  const trend = computeTrend({ official, market, nowMs: shanghai('2028-01-04T19:00:00') })
+  assert.ok(trend)
+  assert.equal(trend.nextLabel, '1月6日 24:00')
+  assert.equal(trend.elapsedWorkdays, 8)
+  assert.deepEqual(trend.missingHolidayYears, [2028])
+  assert.equal(trend.confidence, 60)
+  const calendar = trend.confidenceFactors.find((item) => item.key === 'calendar')
+  assert.equal(calendar?.score, 20)
+  assert.equal(calendar?.weight, 5)
+  assert.equal(calendar?.note, '2028 年节假日未配置，工作日按周一至周五近似')
+  assert.ok(trend.confidenceSummary.includes('2028 年节假日未配置'))
+
+  const configured = computeTrend({
+    official: normalAnnouncement({ date: '2027-12-09', effectiveISO: '2027-12-09T16:00:00.000Z' }),
+    market: marketFixture({
+      officialDate: '2027-12-09',
+      before: { brent: 70, wti: 70, sc: 500 },
+      after: { brent: 65, wti: 65, sc: 470 },
+      today: '2027-12-22',
+      live: { brent: 65, wti: 65 },
+    }),
+    nowMs: shanghai('2027-12-22T19:00:00'),
+  })
+  assert.ok(configured)
+  assert.equal(configured.nextLabel, '12月23日 24:00')
+  assert.equal(configured.missingHolidayYears, undefined)
+  assert.equal(configured.confidence, 92)
 })

@@ -40,6 +40,7 @@ test('预测态：95# 用汽油口径，0# 用柴油口径', () => {
   assert.equal(gasView.asOfText, '行情截至 12月23日 19:16 · 第 9/10 个工作日')
   assert.ok(gasView.info.includes('基于布伦特、WTI、上海原油实时行情与 10 个工作日调价机制测算'))
   assert.equal(gasView.confidence, 92)
+  assert.equal(gasView.calendarWarning, null)
 
   const dieselView = projectGrade(trend, '0')
   assert.equal(dieselView.headline, '预计下调')
@@ -68,6 +69,13 @@ test('预测态：搁浅与缓存降级文案', () => {
   const staleView = projectGrade(forecastTrend({ stale: true }), '95')
   assert.equal(staleView.stale, true)
   assert.ok(staleView.info.endsWith('当前为缓存降级数据。'))
+})
+
+test('预测态：节假日未配置给出置信度提醒并透传年份', () => {
+  const view = projectGrade(forecastTrend({ missingHolidayYears: [2028] }), '95')
+  assert.equal(view.calendarWarning, '2028 年节假日未配置，工作日按周一至周五估算，置信度已下调')
+  const multi = projectGrade(forecastTrend({ missingHolidayYears: [2028, 2029] }), '0')
+  assert.equal(multi.calendarWarning, '2028 年、2029 年节假日未配置，工作日按周一至周五估算，置信度已下调')
 })
 
 test('官方态：正常、搁浅、调控三种口径', () => {

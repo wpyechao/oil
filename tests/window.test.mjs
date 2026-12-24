@@ -6,6 +6,7 @@ import {
   formatShanghaiDateTime,
   formatShanghaiMonthDay,
   getDueTag,
+  getUnconfiguredHolidayYears,
   getShanghaiParts,
   getWindowClock,
   getWindowProgress,
@@ -83,6 +84,13 @@ test('工作日历：节假日、调休上班与 10 工作日窗口', () => {
   ])
   assert.equal(workdaysBetween('2026-09-30', '2026-10-15').length, 7)
   assert.deepEqual(workdaysBetween('2026-10-15', '2026-10-15'), [])
+})
+
+test('节假日配置年份检查：2028 起未配置要报出来', () => {
+  assert.deepEqual(getUnconfiguredHolidayYears('2027-12-10', '2027-12-23'), [])
+  assert.deepEqual(getUnconfiguredHolidayYears('2027-12-10', '2028-01-06'), [2028])
+  assert.deepEqual(getUnconfiguredHolidayYears('2028-01-03', '2029-02-01'), [2028, 2029])
+  assert.deepEqual(getUnconfiguredHolidayYears('2028-01-03', '2027-01-03'), [])
 })
 
 test('周期进度只认工作日口径', () => {

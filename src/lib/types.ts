@@ -28,7 +28,7 @@ export type GradeChange = {
 }
 
 export type ConfidenceFactor = {
-  key: 'progress' | 'data' | 'threshold' | 'agreement' | 'policy'
+  key: 'progress' | 'data' | 'threshold' | 'agreement' | 'policy' | 'calendar'
   label: string
   score: number
   weight: number
@@ -65,6 +65,8 @@ export type Trend = {
   confidence: number
   confidenceFactors: ConfidenceFactor[]
   confidenceSummary: string
+  /** 本轮窗口/基准日涉及但 holidays.json 未配置的年份（按周一至周五近似，会下调置信度）。 */
+  missingHolidayYears?: number[]
   asOf: string
   asOfLabel: string
   elapsedWorkdays: number

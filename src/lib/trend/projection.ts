@@ -43,6 +43,8 @@ export type GradeProjection = {
   confidence: number
   confidenceSummary: string
   confidenceFactors: ConfidenceFactor[]
+  /** 节假日日历缺失提醒（置信度旁展示）；不缺省为 null。 */
+  calendarWarning: string | null
   official?: OfficialTrendMeta
   nextLabel: string
   nextISO: string
@@ -75,6 +77,11 @@ export function projectGrade(trend: Trend, grade: FuelGrade): GradeProjection {
   const prefix = official ? '官方' : '预计'
   const perLiter = trend.literByGrade[grade] ?? { point: 0, min: 0, max: 0 }
   const perTon = { point: side.changePerTon, min: side.perTonMin, max: side.perTonMax }
+  const missingHolidayYears = trend.missingHolidayYears ?? []
+  const calendarWarning =
+    missingHolidayYears.length > 0
+      ? `${missingHolidayYears.map((year) => `${year} 年`).join('、')}节假日未配置，工作日按周一至周五估算，置信度已下调`
+      : null
 
   return {
     grade,
@@ -97,6 +104,7 @@ export function projectGrade(trend: Trend, grade: FuelGrade): GradeProjection {
     confidence: trend.confidence,
     confidenceSummary: trend.confidenceSummary,
     confidenceFactors: trend.confidenceFactors,
+    calendarWarning,
     official: trend.official,
     nextLabel: trend.nextLabel,
     nextISO: trend.nextISO,
