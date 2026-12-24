@@ -54,13 +54,6 @@
     linear-gradient(180deg, #0b1814 0%, #091410 55%, #07110d 100%);
   --topbar-bg: rgba(9, 20, 16, 0.82);
   --hero-bg: linear-gradient(160deg, rgba(24, 48, 37, 0.9), rgba(13, 28, 22, 0.92));
-  --dot-lamp: linear-gradient(135deg, #ffb400 0 50%, #0f231c 50%);
-  --dot-wasteland: linear-gradient(135deg, #e65f52 0 50%, #2c3037 50%);
-  --dot-mono: linear-gradient(135deg, #ffffff 0 50%, #111111 50%);
-  --dot-cyber: linear-gradient(135deg, #00f0ff 0 50%, #ff2bd6 50%);
-  --dot-diesel: linear-gradient(135deg, #e0b04a 0 50%, #2a2015 50%);
-  --dot-liquid: conic-gradient(from 220deg, #ffffff, #8ea6ba 28%, #eef4f8 48%, #4f7394 70%, #ffffff);
-  --dot-warm: linear-gradient(135deg, #f5f5f5 0 50%, #171717 50%);
   --menu-bg: #11231b;
 }
 
@@ -683,32 +676,8 @@ button:disabled {
   height: 8px;
   flex: none;
   border-radius: 50%;
-  background: var(--dot-lamp);
+  background: var(--skin-dot, var(--accent));
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 30%, transparent);
-}
-
-.nav-field__dot[data-skin="wasteland"] {
-  background: var(--dot-wasteland);
-}
-
-.nav-field__dot[data-skin="mono"] {
-  background: var(--dot-mono);
-}
-
-.nav-field__dot[data-skin="cyber"] {
-  background: var(--dot-cyber);
-}
-
-.nav-field__dot[data-skin="warm"] {
-  background: var(--dot-warm);
-}
-
-.nav-field__dot[data-skin="diesel"] {
-  background: var(--dot-diesel);
-}
-
-.nav-field__dot[data-skin="liquid"] {
-  background: var(--dot-liquid);
 }
 
 .nav-field__chev {

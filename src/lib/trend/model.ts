@@ -5,6 +5,7 @@ import type {
   OfficialTrendMeta,
   Trend,
   TrendDirection,
+  TrendSide,
 } from '../types'
 import {
   addWorkdays,
@@ -13,12 +14,22 @@ import {
   getShanghaiParts,
   isWorkday,
   lastWorkdays,
+  TOTAL_WORKDAYS,
   workdaysBetween,
-} from './calendar'
-import { getMarketData, type DailyPoint, type LiveQuote, type MarketData, type OilSymbol } from './market'
-import { getLatestOfficial, type OfficialAnnouncement } from './official'
+} from '../window'
+import type {
+  DailyPoint,
+  LiveQuote,
+  MarketData,
+  OfficialAnnouncement,
+  OilSymbol,
+} from './facts'
 
-export const TOTAL_WORKDAYS = 10
+/**
+ * 趋势测算 module：纯函数，输入已取到的官方公告、原油行情与时间，产出本轮趋势快照。
+ * 不碰网络、缓存或系统时钟，抓取在 build.ts 的采集组合器里完成。
+ */
+
 export const THRESHOLD_PER_TON = 50
 
 /** 各标号每吨折合升数（92/95/98 按密度近似，0# 柴油按 1176 L/吨）。 */
@@ -49,12 +60,6 @@ export const TREND_MODEL = {
   errorMarginByElapsed: [175, 168, 143, 118, 110, 100, 89, 85, 77, 77, 75],
 } as const
 
-const DIRECTIONS: Record<TrendDirection, string> = { up: '上调', down: '下调', flat: '搁浅' }
-
-function directionLabel(direction: TrendDirection): string {
-  return DIRECTIONS[direction]
-}
-
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value))
 }
@@ -73,6 +78,11 @@ function directionFromAmount(amount: number): TrendDirection {
   if (amount > 0) return 'up'
   if (amount < 0) return 'down'
   return 'flat'
+}
+
+function side(direction: TrendDirection, magnitude: number, min: number, max: number): TrendSide {
+  if (direction === 'flat') return { direction, changePerTon: 0, perTonMin: 0, perTonMax: 0 }
+  return { direction, changePerTon: Math.round(magnitude), perTonMin: min, perTonMax: max }
 }
 
 function priceOnOrBefore(series: DailyPoint[] | undefined, date: string): number | null {
@@ -179,21 +189,15 @@ function buildOfficialTrend(official: OfficialAnnouncement, nowMs: number): Tren
   return {
     nextLabel: `${label} 24:00`,
     nextISO: official.effectiveISO,
-    direction,
-    directionLabel: directionLabel(direction),
-    changePerTon: Math.round(gasMagnitude),
-    dieselDirection,
-    dieselDirectionLabel: directionLabel(dieselDirection),
-    dieselChangePerTon: Math.round(dieselMagnitude),
-    literMin: Math.min(...Object.values(literByGrade).map((item) => item.min)),
-    literMax: Math.max(...Object.values(literByGrade).map((item) => item.max)),
+    gas: side(direction, gasMagnitude, Math.round(gasMagnitude), Math.round(gasMagnitude)),
+    diesel: side(
+      dieselDirection,
+      dieselMagnitude,
+      Math.round(dieselMagnitude),
+      Math.round(dieselMagnitude),
+    ),
     literByGrade,
-    perTonMin: Math.round(gasMagnitude),
-    perTonMax: Math.round(gasMagnitude),
-    dieselPerTonMin: Math.round(dieselMagnitude),
-    dieselPerTonMax: Math.round(dieselMagnitude),
     status: 'official',
-    source: 'official',
     confidence: 100,
     confidenceFactors: [],
     confidenceSummary: '官方公告已发布，最终结果以公告为准，置信度 100%。',
@@ -203,10 +207,6 @@ function buildOfficialTrend(official: OfficialAnnouncement, nowMs: number): Tren
     totalWorkdays: TOTAL_WORKDAYS,
     official: officialMeta,
     stale: official.stale,
-    raw:
-      official.kind === 'controlled'
-        ? `官方调控公告：按机制应${official.mechanismGasPerTon >= 0 ? '上调' : '下调'} ${Math.abs(official.mechanismGasPerTon)} 元/吨，调控后实际${official.actualGasPerTon >= 0 ? '上调' : '下调'} ${gasMagnitude} 元/吨。`
-        : `官方公告：汽、柴油每吨分别${official.actualGasPerTon >= 0 ? '上调' : '下调'} ${Math.round(Math.abs(official.actualGasPerTon))} 元、${Math.round(Math.abs(official.actualDieselPerTon))} 元。`,
   }
 }
 
@@ -220,7 +220,6 @@ function buildForecastTrend(
   const nextDate = addWorkdays(official.date, TOTAL_WORKDAYS)
   const nextISO = endOfShanghaiDayISO(nextDate)
   const nextLabel = `${formatShanghaiMonthDay(nextDate)} 24:00`
-  const cycleDates = workdaysBetween(official.date, nextDate)
   const cappedToday = today < nextDate ? today : nextDate
   const elapsedDates = workdaysBetween(official.date, cappedToday)
   const elapsedWorkdays = Math.min(TOTAL_WORKDAYS, elapsedDates.length)
@@ -305,6 +304,7 @@ function buildForecastTrend(
     return Boolean(quote && Number.isFinite(quote.price) && quote.price > 0)
   }).length
 
+  const degraded = Boolean(market.stale || official.stale)
   const anchorCount = available.length
   let dataScore =
     anchorCount >= 3
@@ -316,7 +316,7 @@ function buildForecastTrend(
           ? 75
           : 55
         : 45
-  if (market.stale) dataScore = Math.min(dataScore, 55)
+  if (degraded) dataScore = Math.min(dataScore, 55)
 
   const thresholdMargin = Math.abs(Math.abs(gasRaw) - THRESHOLD_PER_TON)
   const thresholdScore = clamp(Math.round(((thresholdMargin - 5) / 120) * 100), 0, 100)
@@ -359,7 +359,7 @@ function buildForecastTrend(
     0.1 * agreementScore +
     0.1 * policyScore
   const damping = 0.55 + 0.45 * progress
-  const forecastCap = Math.min(policyCap ?? 92, market.stale ? 60 : 92)
+  const forecastCap = Math.min(policyCap ?? 92, degraded ? 60 : 92)
   const confidence = clamp(Math.round(weighted * damping), 15, forecastCap)
 
   const factors: ConfidenceFactor[] = [
@@ -375,7 +375,7 @@ function buildForecastTrend(
       label: '数据质量',
       score: dataScore,
       weight: 20,
-      note: `${anchorCount}/3 路行情可用，${liveQuotes} 路为实时报价${market.stale ? '（存在降级源）' : ''}`,
+      note: `${anchorCount}/3 路行情可用，${liveQuotes} 路为实时报价${degraded ? '（存在降级源）' : ''}`,
     },
     {
       key: 'threshold',
@@ -416,21 +416,20 @@ function buildForecastTrend(
   return {
     nextLabel,
     nextISO,
-    direction: gasDirection,
-    directionLabel: directionLabel(gasDirection),
-    changePerTon: gasDirection === 'flat' ? 0 : Math.round(gasMagnitude),
-    dieselDirection,
-    dieselDirectionLabel: directionLabel(dieselDirection),
-    dieselChangePerTon: dieselDirection === 'flat' ? 0 : Math.round(dieselMagnitude),
-    literMin: Math.min(...Object.values(literByGrade).map((item) => item.min)),
-    literMax: Math.max(...Object.values(literByGrade).map((item) => item.max)),
+    gas: side(
+      gasDirection,
+      gasMagnitude,
+      gasMinPerTon,
+      gasMaxPerTon,
+    ),
+    diesel: side(
+      dieselDirection,
+      dieselMagnitude,
+      dieselMinPerTon,
+      dieselMaxPerTon,
+    ),
     literByGrade,
-    perTonMin: gasMinPerTon,
-    perTonMax: gasMaxPerTon,
-    dieselPerTonMin: dieselMinPerTon,
-    dieselPerTonMax: dieselMaxPerTon,
     status: 'forecast',
-    source: 'model',
     confidence,
     confidenceFactors: factors,
     confidenceSummary,
@@ -438,18 +437,22 @@ function buildForecastTrend(
     asOfLabel: formatAsOfLabel(asOfMs),
     elapsedWorkdays,
     totalWorkdays: TOTAL_WORKDAYS,
-    stale: market.stale,
-    raw: `基于布伦特/WTI/上海原油实时行情，按 10 个工作日移动均价与 ${TREND_MODEL.calibrationPeriod} 官方公告回测校准测算；当前周期 ${elapsedWorkdays}/${TOTAL_WORKDAYS} 个工作日。`,
+    stale: degraded,
   }
 }
 
-export async function buildTrend(nowMs: number = Date.now()): Promise<Trend | null> {
-  const official = await getLatestOfficial(nowMs)
-  if (!official) return null
+export type TrendInput = {
+  official: OfficialAnnouncement
+  /** 公告当日 24:00 前展示官方结果，不需要行情；之后测算下一轮必须提供行情。 */
+  market?: MarketData | null
+  nowMs: number
+}
+
+export function computeTrend({ official, market, nowMs }: TrendInput): Trend | null {
   const effectiveMs = Date.parse(official.effectiveISO)
   if (Number.isFinite(effectiveMs) && nowMs < effectiveMs) {
     return buildOfficialTrend(official, nowMs)
   }
-  const market = await getMarketData(nowMs)
+  if (!market) return null
   return buildForecastTrend(official, market, nowMs)
 }

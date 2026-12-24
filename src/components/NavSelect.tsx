@@ -5,6 +5,7 @@ import {
   useId,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from 'react'
@@ -14,6 +15,7 @@ export type NavSelectOption = {
   value: string
   label: string
   note?: string
+  dot?: string
 }
 
 type NavSelectProps = {
@@ -23,6 +25,10 @@ type NavSelectProps = {
   options: readonly NavSelectOption[]
   icon?: ReactNode
   onChange: (value: string) => void
+}
+
+function dotStyle(dot: string | undefined): CSSProperties | undefined {
+  return dot ? ({ '--skin-dot': dot } as CSSProperties) : undefined
 }
 
 export default function NavSelect({
@@ -143,7 +149,7 @@ export default function NavSelect({
       >
         <span className="nav-field__ico" aria-hidden="true">
           {variant === 'theme' ? (
-            <span className="nav-field__dot" data-skin={value} />
+            <span className="nav-field__dot" data-skin={value} style={dotStyle(selected?.dot)} />
           ) : (
             icon
           )}
@@ -181,6 +187,7 @@ export default function NavSelect({
                   <span
                     className="nav-field__dot nav-menu__swatch"
                     data-skin={option.value}
+                    style={dotStyle(option.dot)}
                     aria-hidden="true"
                   />
                 ) : null}

@@ -14,42 +14,6 @@ export const GRADES: GradeMeta[] = [
   { id: '0', label: '0# 柴油', short: '0#', hint: '柴油车' },
 ]
 
-export const PROVINCE_NAMES = [
-  '北京',
-  '上海',
-  '江苏',
-  '天津',
-  '重庆',
-  '江西',
-  '辽宁',
-  '安徽',
-  '内蒙古',
-  '福建',
-  '宁夏',
-  '甘肃',
-  '青海',
-  '广东',
-  '山东',
-  '广西',
-  '山西',
-  '贵州',
-  '陕西',
-  '海南',
-  '四川',
-  '河北',
-  '西藏',
-  '河南',
-  '新疆',
-  '黑龙江',
-  '吉林',
-  '云南',
-  '湖北',
-  '浙江',
-  '湖南',
-] as const
-
-export type ProvinceName = (typeof PROVINCE_NAMES)[number]
-
 export type ProvincePrice = {
   name: string
   prices: Record<FuelGrade, number>
@@ -81,24 +45,23 @@ export type OfficialTrendMeta = {
   actualDieselPerTon: number
 }
 
+/** 汽油或柴油一侧的每吨测算结果（正幅度，方向由 direction 给出）。 */
+export type TrendSide = {
+  direction: TrendDirection
+  changePerTon: number
+  perTonMin: number
+  perTonMax: number
+}
+
+/** 一次调价窗口的趋势快照（服务端测算与缓存的最小产物；展示口径见 trend/projection）。 */
 export type Trend = {
   nextLabel: string
   nextISO: string
-  direction: TrendDirection
-  directionLabel: string
-  changePerTon: number
-  dieselDirection: TrendDirection
-  dieselDirectionLabel: string
-  dieselChangePerTon: number
-  literMin: number
-  literMax: number
+  gas: TrendSide
+  diesel: TrendSide
+  /** 各标号折合每升的正幅度（点值与误差区间）。 */
   literByGrade: Record<FuelGrade, GradeChange>
-  perTonMin: number
-  perTonMax: number
-  dieselPerTonMin: number
-  dieselPerTonMax: number
   status: 'forecast' | 'official'
-  source: 'model' | 'official'
   confidence: number
   confidenceFactors: ConfidenceFactor[]
   confidenceSummary: string
@@ -108,12 +71,10 @@ export type Trend = {
   totalWorkdays: number
   official?: OfficialTrendMeta
   stale?: boolean
-  raw: string
 }
 
 export type OilSnapshot = {
   source: 'qiyoujiage.com'
-  via: '60s'
   sourceUrl: string
   fetchedAt: string
   updatedLabel: string

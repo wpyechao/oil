@@ -1,6 +1,6 @@
 # 爱老虎油 · 油价观测站
 
-全国 31 省今日油价 + 下次调价倒计时、实时原油行情调价预测与影响测算。一个 Next.js 页面，今日油价经 60s 的 `fuel-price` 模块按需解析 `qiyoujiage.com`，调价预测由服务端按 10 个工作日机制实时测算。
+全国 31 省今日油价 + 下次调价倒计时、实时原油行情调价预测与影响测算。一个 Next.js 页面，今日油价由本地零售快照模块解析 `qiyoujiage.com` 省页，调价预测由服务端按 10 个工作日机制实时测算。
 
 线上地址：<https://oil.impyc.cn:8443>
 
@@ -34,7 +34,14 @@ npm run build
 npm run start -- -p 3210
 ```
 
-只需要 Next 一个进程，不需要单独启动 60s 服务。
+测试（Node 24 原生运行 TS，无需额外测试框架）：
+
+```bash
+npm test        # 纯测算 / 快照策略 / 省页解析 / 窗口日历 / 标号投影 / 主题目录
+npm run typecheck
+```
+
+只需要 Next 一个进程，零售快照、调价预测与缓存都在进程内完成。
 
 线上部署（阿里云 ECS + systemd + Nginx + acme.sh）见 `deploy/` 目录与 `AGENTS.md` 的「线上部署（ECS）」。
 
@@ -71,10 +78,10 @@ npm run start -- -p 3210
 
 ## 数据与口径
 
-- **今日油价**：`http://www.qiyoujiage.com/` 各省页，经 `vikiboss/60s` 的 `fuel-price` 模块（MIT，`@c09331e`）抓取解析，按需只引入该模块与 31 省 `regions.json`；展示各省最高零售价，实际油站挂牌可能更低。60s 模块省页缓存 1 小时，`oil.ts` 零售外层缓存 30 分钟。
+- **今日油价**：`src/lib/retail/` 直接并发抓取 `http://www.qiyoujiage.com/` 31 个省页并解析 `#youjia dl`（省页结构与解析沿用 `vikiboss/60s` 的 `fuel-price`，MIT）；省名与省页路径只在 `src/lib/regions.ts` 维护一份。展示各省最高零售价，实际油站挂牌可能更低。每省 10s 超时、失败重试一次，零售快照缓存 30 分钟。
 - **调价预测**：服务端 `src/lib/trend/` 实时行情只走腾讯 `qt.gtimg.cn`（`v_hf_OIL` 布伦特、`v_hf_CL` WTI，GBK；ECS 机房 IP 访问新浪实时 `hq.sinajs.cn` 会 403 且拖 ~5s、东财 `push2` TLS 不通，这两路实时兜底已移除）；上海原油无实时报价时用新浪日 K 最新收盘。日 K 取新浪外盘 `OIL`/`CL`、内盘 `SC0`（6 小时缓存，ECS 可通）；按 10 个工作日窗口（`holidays.json` 含法定节假日与调休上班日）对比上轮 10 个工作日原油均价，用 2024-03 至 2026-12 官方公告回测拟合的系数合成元/吨预测（布伦特 0.35 / WTI 0.25 / SC 0.40），套用 50 元/吨搁浅阈值；各标号按密度系数折算元/L（92# 1388、95# 1360、98# 1330、0# 1176 L/吨）。
 - **官方公告**：国家发改委新闻发布列表与公告为主源，商务部石油市场管理网备用；公告发布后至生效前直接展示官方实际调价（含“调控后实际上调”），生效后进入下一轮预测。
-- **缓存与刷新**：服务端零售快照与趋势快照各缓存 **30 分钟**（进程内 globalThis，无数据库）；并发请求按 single-flight 合并，失败后进入 **5 分钟冷却**（期间直接返回 stale 缓存或 null，不再重打慢上游）。点「刷新」/ `?refresh=1` 穿透冷却、只强刷趋势预测，不会重抓 31 个省页。日 K 单独缓存 6 小时。行情/公告源失败时回退上次趋势缓存并标 `stale`、下调预测置信度；无缓存则只影响预测展示，今日油价照常。零售失败同理：回退上次快照 + 5 分钟冷却。
+- **缓存与刷新**：所有快照共用 `src/lib/snapshot.ts` 的快照获取 module（TTL + 5 分钟失败冷却 + 并发 single-flight + stale 回退），状态挂在 globalThis，无数据库。零售快照、趋势快照各缓存 **30 分钟**；官方公告缓存 10 分钟；日 K 缓存 6 小时（部分源失败时缓存命中仍保留 `stale` 标记）。点「刷新」/ `?refresh=1` 带 `force` 只强刷趋势及其上游公告/行情，不会重抓 31 个省页。行情/公告源失败时回退上次趋势缓存并标 `stale`、下调预测置信度；无缓存则只影响预测展示，今日油价照常。零售失败同理：回退上次快照 + 5 分钟冷却。
 - **置信度**：不是官方概率。预测态按 `周期进度 45% / 数据质量 20% / 阈值安全 15% / 多源一致 10% / 政策稳定 10%` 加权，再乘工作日进度阻尼 `0.55 + 0.45×p`；预测封顶 92%，政策调控/油价极端/降级源另有上限；官方公告态固定 100%。InfoTip 展开各因子得分。
 - 回测：`node scripts/backtest-trend.mjs` 会抓近两年官方公告与行情重算系数、权重及分工作日误差（当前正常轮汽油 MAE 约 42.5 元/吨、方向命中约 94%）。
 
@@ -84,12 +91,14 @@ npm run start -- -p 3210
 src/
   app/                  layout/page/api/globals.css/icon.svg
   components/           OilDashboard、NavSelect、ProvinceChart、ConfidenceGauge、WindowGauge、InfoTip
-  lib/                  types.ts（类型+31省）、calc.ts（窗口/测算）、oil.ts（零售抓取+双缓存）、themes.ts
-  lib/trend/            calendar.ts（工作日历）、holidays.json（2024–2027 节假日/调休）、
-                        market.ts（实时行情+日K）、official.ts（发改委/商务部公告）、forecast.ts（模型+置信度）
-  modules/fuel-price/   60s fuel-price.module.ts + 31省 regions.json + 许可证/说明
-  common.ts             60s 模块最小适配（chromeUA/buildJson/localeTime）
-  types/oak.d.ts        60s 模块用到的 RouterMiddleware 类型声明
+  lib/                  types.ts（领域类型+油品）、regions.ts（31 省目录单点）、format.ts（格式化）
+                        snapshot.ts（快照获取策略）、window.ts + holidays.json（上海时钟/工作日历/倒计时/到期标）、
+                        calc.ts（影响测算）、oil.ts（组合零售快照与趋势快照）、themes.ts（主题目录单点）
+  lib/retail/           index.ts（省页抓取+解析+零售快照策略）、LICENSE-60s.txt（解析来源 MIT）
+  lib/trend/            facts.ts（外部事实形状）、market.ts（腾讯实时+新浪日K快照）、
+                        official.ts（发改委/商务部公告快照）、model.ts（纯测算+置信度，无 IO）、
+                        build.ts（采集组合器 buildTrend）、projection.ts（按标号的展示投影与文案）
+tests/                  node:test 单测（register.mjs 解析 TS/别名，fixtures.mjs 公共夹具）
 scripts/backtest-trend.mjs  模型系数/置信度回测脚本（需联网）
 public/fonts/           Instrument Sans（OFL）
 preview/                七套皮肤预览截图
@@ -99,6 +108,6 @@ preview/                七套皮肤预览截图
 
 ## 致谢
 
-- [vikiboss/60s](https://github.com/vikiboss/60s)：`fuel-price` 模块（MIT，见 `src/modules/fuel-price/LICENSE-60s.txt`）
+- [vikiboss/60s](https://github.com/vikiboss/60s)：`fuel-price` 省页解析（MIT，见 `src/lib/retail/LICENSE-60s.txt`）
 - [qiyoujiage.com](http://www.qiyoujiage.com/)：油价与调价预告数据
 - Instrument Sans（SIL OFL，见 `public/fonts/OFL.txt`）

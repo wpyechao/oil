@@ -1,3 +1,6 @@
+import { createSnapshot, type SnapshotLoaderContext } from '../snapshot'
+import type { DailyPoint, LiveQuote, MarketData, MarketQuotes, MarketSeries } from './facts'
+
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36'
 const TENCENT_HQ_URL = 'https://qt.gtimg.cn/q=hf_OIL,hf_CL'
@@ -5,26 +8,12 @@ const TENCENT_HEADERS = { 'User-Agent': UA }
 const LIVE_TIMEOUT_MS = 8_000
 const HISTORY_TIMEOUT_MS = 12_000
 const HISTORY_TTL_MS = 6 * 60 * 60 * 1000
+const HISTORY_COOLDOWN_MS = 5 * 60 * 1000
 
-export type OilSymbol = 'brent' | 'wti' | 'sc'
-export type DailyPoint = { date: string; close: number }
-export type MarketSeries = Partial<Record<OilSymbol, DailyPoint[]>>
-export type LiveQuote = {
-  price: number
-  date?: string
-  time?: string
-  citedAtMs: number
-}
-export type MarketQuotes = Partial<Record<OilSymbol, LiveQuote>>
-export type MarketData = {
-  quotes: MarketQuotes
+type MarketHistory = {
   series: MarketSeries
-  stale: boolean
-  fetchedAtMs: number
-}
-
-type MarketGlobal = typeof globalThis & {
-  __oilMarketHistoryCache?: { series: MarketSeries; fetchedAtMs: number }
+  /** 至少一路日 K 抓取失败、由缓存或缺失补齐。 */
+  partial: boolean
 }
 
 async function fetchWithTimeout(url: string, ms: number, headers: Record<string, string> = {}) {
@@ -136,55 +125,58 @@ async function fetchScDaily(): Promise<DailyPoint[]> {
   return points
 }
 
-async function getMarketHistory(): Promise<{ series: MarketSeries; stale: boolean }> {
-  const g = globalThis as MarketGlobal
-  const cached = g.__oilMarketHistoryCache
-  if (cached && Date.now() - cached.fetchedAtMs < HISTORY_TTL_MS) {
-    return { series: cached.series, stale: false }
-  }
-
+async function loadMarketHistory({ previous }: SnapshotLoaderContext<MarketHistory>): Promise<MarketHistory> {
   const [brent, wti, sc] = await Promise.allSettled([
     fetchGlobalDaily('OIL'),
     fetchGlobalDaily('CL'),
     fetchScDaily(),
   ])
-  const next: MarketSeries = {}
+  const fresh: MarketSeries = {}
   let failed = 0
-  if (brent.status === 'fulfilled') next.brent = brent.value
+  if (brent.status === 'fulfilled') fresh.brent = brent.value
   else failed += 1
-  if (wti.status === 'fulfilled') next.wti = wti.value
+  if (wti.status === 'fulfilled') fresh.wti = wti.value
   else failed += 1
-  if (sc.status === 'fulfilled') next.sc = sc.value
+  if (sc.status === 'fulfilled') fresh.sc = sc.value
   else failed += 1
 
-  const hasEnough = (next.wti?.length ?? 0) >= 20 || (next.brent?.length ?? 0) >= 20
-  if (!hasEnough) {
-    if (cached) return { series: cached.series, stale: true }
-    throw new Error('原油历史日 K 抓取失败')
+  const hasEnough = (fresh.wti?.length ?? 0) >= 20 || (fresh.brent?.length ?? 0) >= 20
+  if (!hasEnough) throw new Error('原油历史日 K 抓取失败')
+
+  const series: MarketSeries = {
+    brent: fresh.brent ?? previous?.series.brent,
+    wti: fresh.wti ?? previous?.series.wti,
+    sc: fresh.sc ?? previous?.series.sc,
   }
+  if (!series.brent) delete series.brent
+  if (!series.wti) delete series.wti
+  if (!series.sc) delete series.sc
 
-  if (cached) {
-    if (!next.brent && cached.series.brent) next.brent = cached.series.brent
-    if (!next.wti && cached.series.wti) next.wti = cached.series.wti
-    if (!next.sc && cached.series.sc) next.sc = cached.series.sc
-  }
-
-  g.__oilMarketHistoryCache = { series: next, fetchedAtMs: Date.now() }
-  return { series: next, stale: failed > 0 }
+  return { series, partial: failed > 0 }
 }
 
-export async function getMarketData(nowMs: number = Date.now()): Promise<MarketData> {
-  const [quotes, historyResult] = await Promise.all([
+const marketHistorySnapshot = createSnapshot<MarketHistory>('market-history', {
+  ttlMs: HISTORY_TTL_MS,
+  cooldownMs: HISTORY_COOLDOWN_MS,
+  load: loadMarketHistory,
+  isDegraded: (history) => history.partial,
+})
+
+export async function getMarketData(
+  nowMs: number = Date.now(),
+  force = false,
+): Promise<MarketData> {
+  const [quotes, history] = await Promise.all([
     fetchTencentQuotes(nowMs),
-    getMarketHistory(),
+    marketHistorySnapshot.get({ nowMs, force }),
   ])
   if (!quotes.brent && !quotes.wti && !quotes.sc) {
     throw new Error('腾讯实时原油行情不可用')
   }
   return {
     quotes,
-    series: historyResult.series,
-    stale: historyResult.stale,
+    series: history.data.series,
+    stale: history.stale,
     fetchedAtMs: nowMs,
   }
 }

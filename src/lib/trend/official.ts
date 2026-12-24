@@ -1,32 +1,15 @@
 import * as cheerio from 'cheerio'
-import { getShanghaiParts } from './calendar'
+import { getShanghaiParts } from '../window'
+import { createSnapshot } from '../snapshot'
+import type { OfficialAnnouncement } from './facts'
 
 const UA = {
   'User-Agent':
     'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36',
 }
 const REQUEST_TIMEOUT_MS = 10_000
-
-export type OfficialKind = 'normal' | 'controlled' | 'flat'
-
-export type OfficialAnnouncement = {
-  date: string
-  effectiveISO: string
-  title: string
-  url: string
-  kind: OfficialKind
-  mechanismGasPerTon: number
-  mechanismDieselPerTon: number
-  actualGasPerTon: number
-  actualDieselPerTon: number
-  controlled: boolean
-  recent: { date: string; title: string; controlled: boolean }[]
-  stale?: boolean
-}
-
-type OfficialGlobal = typeof globalThis & {
-  __oilOfficialCache?: { data: OfficialAnnouncement; fetchedAtMs: number }
-}
+const CACHE_TTL_MS = 10 * 60 * 1000
+const FAILURE_COOLDOWN_MS = 5 * 60 * 1000
 
 type OfficialItem = { date: string; title: string; url: string }
 
@@ -121,7 +104,7 @@ function parseOfficialText(text: string) {
   throw new Error('官方调价公告金额解析失败')
 }
 
-async function fetchNdrcaAnnouncements(): Promise<{ latest: OfficialAnnouncement }> {
+async function fetchNdrcaAnnouncement(): Promise<OfficialAnnouncement> {
   const items = new Map<string, OfficialItem>()
   const base = 'https://www.ndrc.gov.cn/xwdt/xwfb/'
   for (let page = 0; page < 5; page++) {
@@ -152,13 +135,11 @@ async function fetchNdrcaAnnouncements(): Promise<{ latest: OfficialAnnouncement
     .map((item) => ({ date: item.date, title: item.title, controlled: /调控/.test(item.title) }))
 
   return {
-    latest: {
-      ...latest,
-      effectiveISO: `${latest.date}T16:00:00.000Z`,
-      ...parsed,
-      controlled: parsed.kind === 'controlled',
-      recent,
-    },
+    ...latest,
+    effectiveISO: `${latest.date}T16:00:00.000Z`,
+    ...parsed,
+    controlled: parsed.kind === 'controlled',
+    recent,
   }
 }
 
@@ -192,22 +173,33 @@ async function fetchMofcomAnnouncement(): Promise<OfficialAnnouncement> {
   }
 }
 
-export async function getLatestOfficial(nowMs: number = Date.now()): Promise<OfficialAnnouncement | null> {
-  const g = globalThis as OfficialGlobal
+async function fetchOfficialAnnouncement(nowMs: number): Promise<OfficialAnnouncement> {
   const today = getShanghaiParts(new Date(nowMs)).date
+  let result: OfficialAnnouncement
   try {
-    let result: OfficialAnnouncement
-    try {
-      result = (await fetchNdrcaAnnouncements()).latest
-    } catch {
-      result = await fetchMofcomAnnouncement()
-    }
-    if (result.date > today) throw new Error('官方公告日期晚于今天')
-    g.__oilOfficialCache = { data: result, fetchedAtMs: nowMs }
-    return result
+    result = await fetchNdrcaAnnouncement()
   } catch {
-    const cached = g.__oilOfficialCache
-    if (cached) return { ...cached.data, stale: true }
+    result = await fetchMofcomAnnouncement()
+  }
+  if (result.date > today) throw new Error('官方公告日期晚于今天')
+  return result
+}
+
+const officialSnapshot = createSnapshot<OfficialAnnouncement>('official', {
+  ttlMs: CACHE_TTL_MS,
+  cooldownMs: FAILURE_COOLDOWN_MS,
+  load: ({ nowMs }) => fetchOfficialAnnouncement(nowMs),
+  degrade: (data) => ({ ...data, stale: true }),
+})
+
+export async function getLatestOfficial(
+  nowMs: number = Date.now(),
+  force = false,
+): Promise<OfficialAnnouncement | null> {
+  try {
+    const snapshot = await officialSnapshot.get({ nowMs, force })
+    return snapshot.data
+  } catch {
     return null
   }
 }

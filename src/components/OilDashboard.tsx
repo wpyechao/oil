@@ -9,34 +9,13 @@ import {
   Minus,
   RefreshCw,
 } from 'lucide-react'
-import {
-  AVG_FUEL_PER_100KM,
-  formatInt,
-  formatRange,
-  getCostImpact,
-  getDueTag,
-  getGradeChange,
-  getGradeDirection,
-  getGradePerTon,
-  getWindowClock,
-  rangeToKm,
-  splitRemaining,
-} from '@/lib/calc'
-import {
-  DEFAULT_THEME,
-  THEMES,
-  THEME_STORAGE_KEY,
-  isThemeId,
-  type ThemeId,
-} from '@/lib/themes'
-import {
-  GRADES,
-  PROVINCE_NAMES,
-  type FuelGrade,
-  type OilSnapshot,
-  type Trend,
-  type TrendDirection,
-} from '@/lib/types'
+import { AVG_FUEL_PER_100KM, getCostImpact, rangeToKm } from '@/lib/calc'
+import { formatRange } from '@/lib/format'
+import { isProvinceName, PROVINCE_NAMES } from '@/lib/regions'
+import { DEFAULT_THEME, THEMES, THEME_STORAGE_KEY, isThemeId, type ThemeId } from '@/lib/themes'
+import { projectGrade } from '@/lib/trend/projection'
+import { GRADES, type FuelGrade, type OilSnapshot } from '@/lib/types'
+import { getDueTag, getWindowClock, getWindowProgress, splitRemaining } from '@/lib/window'
 import ConfidenceGauge from './ConfidenceGauge'
 import InfoTip from './InfoTip'
 import NavSelect from './NavSelect'
@@ -66,27 +45,6 @@ function readErrorMessage(value: unknown): string | null {
   return null
 }
 
-function directionWord(direction: TrendDirection): string {
-  return direction === 'up' ? '上调' : direction === 'down' ? '下调' : '搁浅'
-}
-
-function buildTrendInfo(trend: Trend): string {
-  if (trend.status === 'official' && trend.official) {
-    const official = trend.official
-    if (official.kind === 'controlled') {
-      const mechanismDir = official.mechanismGasPerTon >= 0 ? '上调' : '下调'
-      const actualDir = official.actualGasPerTon >= 0 ? '上调' : '下调'
-      return `官方公告（${official.date}）：按机制应${mechanismDir} ${Math.abs(official.mechanismGasPerTon)} 元/吨，调控后实际${actualDir} ${Math.abs(official.actualGasPerTon)} 元/吨（柴油 ${Math.abs(official.actualDieselPerTon)} 元/吨）；折合每升为估算区间。`
-    }
-    if (official.kind === 'flat') {
-      return `官方公告（${official.date}）：本次汽、柴油价格不作调整。`
-    }
-    const actualDir = official.actualGasPerTon >= 0 ? '上调' : '下调'
-    return `官方公告（${official.date}）：汽、柴油每吨分别${actualDir} ${Math.abs(official.actualGasPerTon)} 元、${Math.abs(official.actualDieselPerTon)} 元；折合每升按标号密度换算。`
-  }
-  return `基于布伦特、WTI、上海原油实时行情与 10 个工作日调价机制测算；当前周期第 ${trend.elapsedWorkdays}/${trend.totalWorkdays} 个工作日，区间为模型误差带，预测非官方结果，最终以国家发改委公告为准。${trend.stale ? '当前为缓存降级数据。' : ''}`
-}
-
 export default function OilDashboard({ initialData, initialError }: OilDashboardProps) {
   const [data, setData] = useState<OilSnapshot | null>(initialData)
   const [error, setError] = useState<string | null>(initialError)
@@ -108,9 +66,7 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
       if (isThemeId(rootTheme)) setTheme(rootTheme)
 
       const savedProvince = window.localStorage.getItem(PROVINCE_STORAGE_KEY)
-      if (savedProvince && (PROVINCE_NAMES as readonly string[]).includes(savedProvince)) {
-        setProvinceName(savedProvince)
-      }
+      if (isProvinceName(savedProvince)) setProvinceName(savedProvince)
 
       const savedGrade = window.localStorage.getItem(GRADE_STORAGE_KEY)
       if (savedGrade && GRADES.some((item) => item.id === savedGrade)) {
@@ -175,22 +131,17 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
     null
   const activeName = province?.name ?? provinceName
   const trend = data?.trend ?? null
-  const activeDirection = getGradeDirection(trend, grade)
-  const activeChange = getGradeChange(trend, grade)
-  const activePerTon = getGradePerTon(trend, grade)
-  const clock = now === null ? null : getWindowClock(trend?.nextISO, now)
-  const dueTag = now === null ? null : getDueTag(trend?.nextISO, now)
+  const gradeView = trend ? projectGrade(trend, grade) : null
+  const direction = gradeView?.direction ?? 'flat'
+  const clock = now === null ? null : getWindowClock(gradeView?.nextISO, now)
+  const dueTag = now === null ? null : getDueTag(gradeView?.nextISO, now)
   const remaining = clock ? splitRemaining(clock.remainingMs) : null
   const passed = clock?.passed ?? false
   const gradePrice = province ? province.prices[grade] : null
-  const impact = getCostImpact(trend, gradePrice ?? 0, grade)
+  const impact = getCostImpact(gradeView, gradePrice ?? 0)
   const kmChange = rangeToKm(impact ? impact.liters200Change : { min: 0, max: 0, mid: 0 })
   const gradeMeta = GRADES.find((item) => item.id === grade) ?? GRADES[0]
-  const windowProgress = trend
-    ? Math.min(1, trend.elapsedWorkdays / trend.totalWorkdays)
-    : clock
-      ? clock.elapsedRatio
-      : null
+  const windowProgress = getWindowProgress(gradeView)
 
   const chartData = provinces
     .map((item) => ({ name: item.name, price: item.prices['92'] }))
@@ -213,13 +164,20 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
       : '倒计时加载中'
 
   const trendIcon =
-    activeDirection === 'up' ? (
+    direction === 'up' ? (
       <ArrowUpRight size={14} strokeWidth={2.4} aria-hidden="true" />
-    ) : activeDirection === 'down' ? (
+    ) : direction === 'down' ? (
       <ArrowDownRight size={14} strokeWidth={2.4} aria-hidden="true" />
     ) : (
       <Minus size={14} strokeWidth={2.4} aria-hidden="true" />
     )
+  const trendChip = gradeView
+    ? gradeView.status === 'official'
+      ? '官方公布'
+      : gradeView.stale
+        ? '预测 · 延迟'
+        : '本轮预测'
+    : '暂无预测'
 
   const impactTone =
     impact?.direction === 'down' ? 'is-down' : impact?.direction === 'up' ? 'is-up' : 'is-flat'
@@ -246,7 +204,7 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
                 抓取于 {data.updatedLabel}
                 <InfoTip
                   align="end"
-                  label="今日油价来自 qiyoujiage.com，经 60s fuel-price 按需解析（60s 省页缓存 1 小时）；调价预测基于实时原油行情模型，服务端缓存 30 分钟，点刷新只强刷预测。"
+                  label="今日油价来自 qiyoujiage.com 省页解析；调价预测基于实时原油行情模型，快照缓存 30 分钟，点刷新只强刷预测。"
                 />
               </span>
             ) : null}
@@ -257,7 +215,7 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
               options={PROVINCE_NAMES.map((name) => ({ value: name, label: name }))}
               icon={<MapPin size={13} strokeWidth={2.2} />}
               onChange={(next) => {
-                if ((PROVINCE_NAMES as readonly string[]).includes(next)) chooseProvince(next)
+                if (isProvinceName(next)) chooseProvince(next)
               }}
             />
             <NavSelect
@@ -268,6 +226,7 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
                 value: item.id,
                 label: item.name,
                 note: item.note,
+                dot: item.dot,
               }))}
               onChange={(next) => {
                 if (isThemeId(next)) chooseTheme(next)
@@ -316,7 +275,7 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
               <div className="hero__main">
                 <p className="hero__kicker">下次调价窗口 · 北京时间</p>
                 <h1 className="hero__title">
-                  {trend ? trend.nextLabel : '调价窗口待公布'}
+                  {gradeView ? gradeView.nextLabel : '调价窗口待公布'}
                   {dueTag ? <span className="due-tag">{dueTag}</span> : null}
                 </h1>
                 <p className="hero__lede">距离下次调价还有</p>
@@ -332,79 +291,59 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
                 </div>
                 <WindowGauge progress={windowProgress} passed={passed} />
               </div>
-              <aside className={`hero__trend is-${activeDirection}`}>
+              <aside className={`hero__trend is-${direction}`}>
                 <div className="trend__top">
-                  <span className={`trend__chip is-${activeDirection}`}>
+                  <span className={`trend__chip is-${direction}`}>
                     {trendIcon}
-                    {trend
-                      ? trend.status === 'official'
-                        ? '官方公布'
-                        : trend.stale
-                          ? '预测 · 延迟'
-                          : '本轮预测'
-                      : '暂无预测'}
+                    {trendChip}
                   </span>
                   <InfoTip
                     align="end"
                     label={
-                      trend
-                        ? buildTrendInfo(trend)
+                      gradeView
+                        ? gradeView.info
                         : '调价预测暂不可用，稍后刷新重试；最终以国家发改委公告为准。'
                     }
                   />
                 </div>
-                {trend ? (
+                {gradeView ? (
                   <>
                     <div className="trend__headline">
-                      <span className="trend__verb">
-                        {trend.status === 'official' ? '官方' : '预计'}
-                        {directionWord(activeDirection)}
-                      </span>
+                      <span className="trend__verb">{gradeView.headline}</span>
                       <span className="trend__amount">
-                        <b>
-                          {formatRange({
-                            min: activeChange?.min ?? 0,
-                            max: activeChange?.max ?? 0,
-                          })}
-                        </b>
+                        <b>{formatRange(gradeView.perLiter)}</b>
                         <i>元/L</i>
                       </span>
                     </div>
-                    <p className="trend__tonnage">
-                      {trend.status === 'official' ? '官方' : '约'} {formatInt(activePerTon)} 元/吨
-                    </p>
-                    <p className="trend__asof">
-                      {trend.status === 'official'
-                        ? trend.asOfLabel
-                        : `行情截至 ${trend.asOfLabel} · 第 ${trend.elapsedWorkdays}/${trend.totalWorkdays} 个工作日`}
-                    </p>
+                    <p className="trend__tonnage">{gradeView.perTonText}</p>
+                    <p className="trend__asof">{gradeView.asOfText}</p>
                   </>
                 ) : (
                   <p className="trend__empty">本轮调价预测暂时没算出来，稍后刷新试试。</p>
                 )}
                 <div className="confidence">
                   <ConfidenceGauge
-                    value={trend ? trend.confidence : null}
-                    caption={trend?.status === 'official' ? '官方已公布' : '估算置信度'}
+                    value={gradeView ? gradeView.confidence : null}
+                    caption={gradeView?.status === 'official' ? '官方已公布' : '估算置信度'}
                   />
                   <div className="confidence__text">
                     <h2>
-                      {trend?.status === 'official' ? '官方结果' : '估算置信度'}
+                      {gradeView?.status === 'official' ? '官方结果' : '估算置信度'}
                       <InfoTip
                         align="center"
                         side="top"
                         label={
-                          trend
-                            ? trend.confidenceSummary
+                          gradeView
+                            ? gradeView.confidenceSummary
                             : '调价预测暂不可用，暂无置信度。'
                         }
                       />
                     </h2>
                     <p>
-                      {trend?.status === 'official'
+                      {gradeView?.status === 'official'
                         ? '以官方公告为准，不再估算'
-                        : trend
-                          ? trend.stale
+                        : gradeView
+                          ? gradeView.stale
                             ? '行情源降级，已下调置信度'
                             : '按工作日进度、数据质量与政策风险综合评估'
                           : '等待预测数据'}
@@ -431,9 +370,7 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
                 {GRADES.map((item) => {
                   const price = province?.prices[item.id]
                   const active = grade === item.id
-                  const itemDirection = getGradeDirection(trend, item.id)
-                  const itemChange = getGradeChange(trend, item.id)
-                  const officialPrefix = trend?.status === 'official' ? '官方' : '预计'
+                  const itemView = trend ? projectGrade(trend, item.id) : null
                   return (
                     <button
                       key={item.id}
@@ -451,11 +388,9 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
                         <i>元/L</i>
                       </span>
                       <span className="grade__foot">
-                        {trend && itemChange ? (
-                          <span className={`grade__forecast is-${itemDirection}`}>
-                            {itemDirection === 'flat'
-                              ? `${officialPrefix}搁浅`
-                              : `${officialPrefix}${directionWord(itemDirection)} ${itemChange.point.toFixed(2)} 元/L`}
+                        {itemView ? (
+                          <span className={`grade__forecast is-${itemView.direction}`}>
+                            {itemView.caption}
                           </span>
                         ) : (
                           <span className="grade__forecast is-flat">预测暂缺</span>
@@ -588,7 +523,7 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
             >
               qiyoujiage.com
             </a>{' '}
-            · 经 60s fuel-price 解析
+            · 省页解析
           </span>
           <span>调价预测基于实时原油行情与 10 个工作日机制测算，最终以国家发改委公告为准</span>
         </div>
