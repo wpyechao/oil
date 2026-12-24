@@ -10,6 +10,7 @@ import {
 
 export const SOURCE_URL = 'http://www.qiyoujiage.com/'
 const CACHE_TTL_MS = 30 * 60 * 1000
+const FAILURE_COOLDOWN_MS = 5 * 60 * 1000
 const REGION_TIMEOUT_MS = 10_000
 
 type SixtyItem = {
@@ -49,7 +50,11 @@ type RetailData = {
 
 type OilGlobal = typeof globalThis & {
   __oilRetailCache?: { data: RetailData; fetchedAtMs: number }
+  __oilRetailFailedAtMs?: number
+  __oilRetailInflight?: Promise<{ data: RetailData; stale: boolean }>
   __oilTrendCache?: { data: Trend; fetchedAtMs: number }
+  __oilTrendFailedAtMs?: number
+  __oilTrendInflight?: Promise<Trend | null>
 }
 
 const toNumber = (value: unknown): number => {
@@ -215,14 +220,38 @@ async function getRetailData(): Promise<{ data: RetailData; stale: boolean }> {
   if (cached && Date.now() - cached.fetchedAtMs < CACHE_TTL_MS) {
     return { data: cached.data, stale: false }
   }
-
-  try {
-    const data = await buildRetailSnapshot()
-    g.__oilRetailCache = { data, fetchedAtMs: Date.now() }
-    return { data, stale: false }
-  } catch (error) {
+  const failedAtMs = g.__oilRetailFailedAtMs
+  if (failedAtMs && Date.now() - failedAtMs < FAILURE_COOLDOWN_MS) {
     if (cached) return { data: cached.data, stale: true }
-    throw error
+    throw new Error('60s 油价抓取失败，稍后自动重试')
+  }
+  if (g.__oilRetailInflight) return g.__oilRetailInflight
+
+  const task = (async () => {
+    try {
+      const data = await buildRetailSnapshot()
+      g.__oilRetailCache = { data, fetchedAtMs: Date.now() }
+      g.__oilRetailFailedAtMs = undefined
+      return { data, stale: false }
+    } catch (error) {
+      g.__oilRetailFailedAtMs = Date.now()
+      if (cached) return { data: cached.data, stale: true }
+      throw error
+    } finally {
+      g.__oilRetailInflight = undefined
+    }
+  })()
+  g.__oilRetailInflight = task
+  return task
+}
+
+function staleTrend(cached: Trend | undefined): Trend | null {
+  if (!cached) return null
+  if (cached.status === 'official') return { ...cached, stale: true }
+  return {
+    ...cached,
+    stale: true,
+    confidence: Math.min(cached.confidence, 60),
   }
 }
 
@@ -232,20 +261,28 @@ async function getTrendData(force: boolean): Promise<Trend | null> {
   if (!force && cached && Date.now() - cached.fetchedAtMs < CACHE_TTL_MS) {
     return cached.data
   }
-  try {
-    const trend = await buildTrend()
-    if (!trend) throw new Error('调价预测暂不可用')
-    g.__oilTrendCache = { data: trend, fetchedAtMs: Date.now() }
-    return trend
-  } catch {
-    if (!cached) return null
-    if (cached.data.status === 'official') return { ...cached.data, stale: true }
-    return {
-      ...cached.data,
-      stale: true,
-      confidence: Math.min(cached.data.confidence, 60),
-    }
+  const failedAtMs = g.__oilTrendFailedAtMs
+  if (!force && failedAtMs && Date.now() - failedAtMs < FAILURE_COOLDOWN_MS) {
+    return staleTrend(cached?.data)
   }
+  if (g.__oilTrendInflight) return g.__oilTrendInflight
+
+  const task = (async () => {
+    try {
+      const trend = await buildTrend()
+      if (!trend) throw new Error('调价预测暂不可用')
+      g.__oilTrendCache = { data: trend, fetchedAtMs: Date.now() }
+      g.__oilTrendFailedAtMs = undefined
+      return trend
+    } catch {
+      g.__oilTrendFailedAtMs = Date.now()
+      return staleTrend(cached?.data)
+    } finally {
+      g.__oilTrendInflight = undefined
+    }
+  })()
+  g.__oilTrendInflight = task
+  return task
 }
 
 export async function getOilSnapshot(options?: {

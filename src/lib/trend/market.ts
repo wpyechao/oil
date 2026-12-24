@@ -1,9 +1,7 @@
-const SINA_HQ_URL = 'https://hq.sinajs.cn/list=hf_CL,hf_OIL,nf_SC0,USDCNY'
-const SINA_HEADERS = {
-  'User-Agent':
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36',
-  Referer: 'https://finance.sina.com.cn/',
-}
+const UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126 Safari/537.36'
+const TENCENT_HQ_URL = 'https://qt.gtimg.cn/q=hf_OIL,hf_CL'
+const TENCENT_HEADERS = { 'User-Agent': UA }
 const LIVE_TIMEOUT_MS = 8_000
 const HISTORY_TIMEOUT_MS = 12_000
 const HISTORY_TTL_MS = 6 * 60 * 60 * 1000
@@ -17,7 +15,7 @@ export type LiveQuote = {
   time?: string
   citedAtMs: number
 }
-export type MarketQuotes = Partial<Record<OilSymbol | 'usdcny', LiveQuote>>
+export type MarketQuotes = Partial<Record<OilSymbol, LiveQuote>>
 export type MarketData = {
   quotes: MarketQuotes
   series: MarketSeries
@@ -66,103 +64,41 @@ function citedAtFrom(date: string | undefined, time: string | undefined, nowMs: 
   return Number.isFinite(noon) ? noon : nowMs
 }
 
-function parseSinaHq(text: string, nowMs: number): MarketQuotes {
+function parseHfQuote(fields: string[], nowMs: number): LiveQuote | null {
+  const price = Number(fields[0])
+  if (!Number.isFinite(price) || price <= 0) return null
+  const date = isValidDate(fields[12]) ? fields[12] : undefined
+  const time = isValidTime(fields[6]) ? fields[6] : undefined
+  return {
+    price,
+    date,
+    time,
+    citedAtMs: citedAtFrom(date, time, nowMs),
+  }
+}
+
+function parseTencentHq(text: string, nowMs: number): MarketQuotes {
   const quotes: MarketQuotes = {}
-  const pattern = /var hq_str_([A-Za-z0-9_]+)="([^"]*)";/g
+  const pattern = /v_(hf_OIL|hf_CL)="([^"]*)"/g
   let match: RegExpExecArray | null
   while ((match = pattern.exec(text))) {
-    const symbol = match[1]
-    const fields = match[2].split(',')
-    if (symbol === 'hf_OIL' || symbol === 'hf_CL') {
-      const price = Number(fields[0])
-      if (!Number.isFinite(price) || price <= 0) continue
-      const date = isValidDate(fields[12]) ? fields[12] : undefined
-      const time = isValidTime(fields[6]) ? fields[6] : undefined
-      quotes[symbol === 'hf_OIL' ? 'brent' : 'wti'] = {
-        price,
-        date,
-        time,
-        citedAtMs: citedAtFrom(date, time, nowMs),
-      }
-      continue
-    }
-    if (symbol === 'nf_SC0') {
-      const price = Number(fields[8])
-      const date = fields.find(isValidDate)
-      if (!Number.isFinite(price) || price <= 0) continue
-      quotes.sc = { price, date, citedAtMs: citedAtFrom(date, undefined, nowMs) }
-      continue
-    }
-    if (symbol === 'USDCNY') {
-      const price = Number(fields[1])
-      const date = fields.find(isValidDate)
-      const time = isValidTime(fields[0]) ? fields[0] : undefined
-      if (!Number.isFinite(price) || price <= 0) continue
-      quotes.usdcny = { price, date, time, citedAtMs: citedAtFrom(date, time, nowMs) }
-    }
+    const quote = parseHfQuote(match[2].split(','), nowMs)
+    if (quote) quotes[match[1] === 'hf_OIL' ? 'brent' : 'wti'] = quote
   }
   return quotes
 }
 
-async function fetchSinaQuotes(nowMs: number): Promise<MarketQuotes> {
-  const response = await fetchWithTimeout(SINA_HQ_URL, LIVE_TIMEOUT_MS, SINA_HEADERS)
-  if (!response.ok) throw new Error(`新浪行情 HTTP ${response.status}`)
+async function fetchTencentQuotes(nowMs: number): Promise<MarketQuotes> {
+  const response = await fetchWithTimeout(TENCENT_HQ_URL, LIVE_TIMEOUT_MS, TENCENT_HEADERS)
+  if (!response.ok) throw new Error(`腾讯行情 HTTP ${response.status}`)
   const buffer = await response.arrayBuffer()
-  const text = new TextDecoder('gbk').decode(buffer)
-  return parseSinaHq(text, nowMs)
-}
-
-async function fetchEastmoneyQuote(secid: string, nowMs: number): Promise<LiveQuote | null> {
-  const url = `https://push2.eastmoney.com/api/qt/stock/get?secid=${secid}&fields=f43,f44,f45,f46,f57,f58,f60,f170`
-  const response = await fetchWithTimeout(url, LIVE_TIMEOUT_MS, {
-    'User-Agent': SINA_HEADERS['User-Agent'],
-    Referer: 'https://quote.eastmoney.com/',
-  })
-  if (!response.ok) return null
-  const payload = (await response.json()) as {
-    data?: { f43?: number; f44?: number; f45?: number; f46?: number; f60?: number }
-  }
-  const raw = Number(payload.data?.f43)
-  if (!Number.isFinite(raw) || raw <= 0) return null
-  const price = raw / 100
-  return { price, citedAtMs: nowMs }
-}
-
-async function fetchEastmoneyFallback(nowMs: number): Promise<MarketQuotes> {
-  const quotes: MarketQuotes = {}
-  const [brent, wti] = await Promise.allSettled([
-    fetchEastmoneyQuote('112.B00Y', nowMs),
-    fetchEastmoneyQuote('102.CL00Y', nowMs),
-  ])
-  if (brent.status === 'fulfilled' && brent.value) quotes.brent = brent.value
-  if (wti.status === 'fulfilled' && wti.value) quotes.wti = wti.value
-  return quotes
-}
-
-async function fetchLiveQuotes(nowMs: number): Promise<{ quotes: MarketQuotes; stale: boolean }> {
-  let quotes: MarketQuotes = {}
-  let stale = false
-  try {
-    quotes = await fetchSinaQuotes(nowMs)
-  } catch {
-    stale = true
-  }
-  if (!quotes.brent || !quotes.wti) {
-    try {
-      const fallback = await fetchEastmoneyFallback(nowMs)
-      quotes = { ...fallback, ...quotes }
-      stale = stale && !fallback.brent && !fallback.wti
-    } catch {
-      // 备用源也失败时，保留已有行情；完全缺失由上层降级
-    }
-  }
-  return { quotes, stale }
+  return parseTencentHq(new TextDecoder('gbk').decode(buffer), nowMs)
 }
 
 async function fetchGlobalDaily(symbol: 'OIL' | 'CL'): Promise<DailyPoint[]> {
   const url = `https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20_t/GlobalFuturesService.getGlobalFuturesDailyKLine?symbol=${symbol}`
   const response = await fetchWithTimeout(url, HISTORY_TIMEOUT_MS, {
-    'User-Agent': SINA_HEADERS['User-Agent'],
+    'User-Agent': UA,
   })
   if (!response.ok) throw new Error(`新浪日 K HTTP ${response.status}`)
   const rows = parseJsonpArray(await response.text())
@@ -183,7 +119,7 @@ async function fetchScDaily(): Promise<DailyPoint[]> {
   const url =
     'https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%20_t/InnerFuturesNewService.getDailyKLine?symbol=SC0'
   const response = await fetchWithTimeout(url, HISTORY_TIMEOUT_MS, {
-    'User-Agent': SINA_HEADERS['User-Agent'],
+    'User-Agent': UA,
   })
   if (!response.ok) throw new Error(`新浪 SC 日 K HTTP ${response.status}`)
   const rows = parseJsonpArray(await response.text())
@@ -238,18 +174,17 @@ async function getMarketHistory(): Promise<{ series: MarketSeries; stale: boolea
 }
 
 export async function getMarketData(nowMs: number = Date.now()): Promise<MarketData> {
-  const [quotesResult, historyResult] = await Promise.all([
-    fetchLiveQuotes(nowMs),
+  const [quotes, historyResult] = await Promise.all([
+    fetchTencentQuotes(nowMs),
     getMarketHistory(),
   ])
-  const quotes = quotesResult.quotes
   if (!quotes.brent && !quotes.wti && !quotes.sc) {
-    throw new Error('实时原油行情全部不可用')
+    throw new Error('腾讯实时原油行情不可用')
   }
   return {
     quotes,
     series: historyResult.series,
-    stale: quotesResult.stale || historyResult.stale,
+    stale: historyResult.stale,
     fetchedAtMs: nowMs,
   }
 }
