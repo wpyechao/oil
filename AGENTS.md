@@ -95,7 +95,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 - 无数据库，缓存都在 `globalThis.__oilSnapshots`，进程重启后首请求会重新抓 31 省 + 官方公告 + 日 K，可能慢 1–2 秒；未做调价历史曲线/持久化。
 - 零售抓取每省用 `AbortController` 10s 超时，首轮并发 31 省、失败省顺序重试一次；超时后后台请求可能仍在收尾，别调高自动刷新频率。日 K 部分源失败会以 `partial` 缓存并持续标 stale 至下次成功刷新（6h TTL 或 `force`）。
 - 解析依赖省页旧 DOM `#youjia dl`，源站改版会失败 → 回退 last-good 缓存并展示 stale 横幅；届时改 `src/lib/retail/index.ts#parseProvincePrices` 或换官方源。
-- 工作区待提交：2026-12-25 unslop 收口（页面信息层级/差值图表/标题字体子集/皮肤动效降噪）+ Round 6 / 6.1 拟物动效重设计（含节奏回拨），均已在本地 3210 验证，**未 commit / 未 push / 未部署**；确认后再提交。
+- 当前状态（2026-12-25）：unslop 收口（页面信息层级/差值图表/标题字体子集/皮肤动效降噪）+ Round 6 / 6.1 拟物动效重设计已提交 `af215e7` 并推送 `origin/main`，已部署 ECS：`oil.service` active、`https://oil.impyc.cn:8443/`、`/api/oil`、字体文件均 200；线上 CSS 已确认新覆盖（`wt-dust-drift 9s`、`cy-beam 8s`、`dp-gear 22s`、`lm-sheen 8s`、`lp-tube 6s`、`lp-flow 4.2s`、`animation-duration:2s`）。本机直连 8443 的 TLS 握手偶发被 reset（TCP 可达，`Test-NetConnection` True），从 ECS 公网 curl 200、业务正常，别误判为服务挂了。
 - Git 仓库：`https://github.com/wpyechao/oil.git`，默认/跟踪分支 `main`，仓库级身份 `wpyechao <37333513+wpyechao@users.noreply.github.com>`；已推送到 `origin/main`。提交信息用中文，用户说“提交代码”= commit + push。
 
 ## 线上部署（ECS）
