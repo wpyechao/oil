@@ -6,7 +6,7 @@ type ConfidenceGaugeProps = {
 const RADIUS = 66
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS
 
-export default function ConfidenceGauge({ value, caption = '估算置信度' }: ConfidenceGaugeProps) {
+export default function ConfidenceGauge({ value, caption = '估算' }: ConfidenceGaugeProps) {
   const safe = value === null ? null : Math.max(0, Math.min(100, value))
   const dash = safe === null ? 0 : (safe / 100) * CIRCUMFERENCE
 

@@ -1,0 +1,2 @@
+Noto Sans SC (700 subset, only display glyphs) — SIL Open Font License 1.1
+Source: https://fonts.google.com/noto/specimen/Noto+Sans+SC

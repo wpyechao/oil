@@ -15,7 +15,7 @@ export default function InfoTip({ label, align = 'start', side = 'bottom' }: Inf
       aria-label={label}
       data-tip={label}
     >
-      <Info size={13} strokeWidth={2.2} aria-hidden="true" />
+      <Info size={14} strokeWidth={1.8} aria-hidden="true" />
     </span>
   )
 }

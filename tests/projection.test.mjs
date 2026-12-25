@@ -63,8 +63,8 @@ test('预测态：搁浅与缓存降级文案', () => {
   const flatView = projectGrade(flat, '95')
   assert.equal(flatView.direction, 'flat')
   assert.equal(flatView.headline, '预计搁浅')
-  assert.equal(flatView.caption, '预计搁浅')
-  assert.equal(flatView.perTonText, '约 0 元/吨')
+  assert.equal(flatView.caption, '搁浅')
+  assert.equal(flatView.perTonText, '未达 50 元/吨调整线')
 
   const staleView = projectGrade(forecastTrend({ stale: true }), '95')
   assert.equal(staleView.stale, true)
@@ -128,6 +128,7 @@ test('官方态：正常、搁浅、调控三种口径', () => {
   })
   assert.equal(projectGrade(flat, '95').headline, '官方搁浅')
   assert.equal(projectGrade(flat, '95').caption, '官方搁浅')
+  assert.equal(projectGrade(flat, '95').perTonText, '本次不作调整')
   assert.equal(projectGrade(flat, '95').info, '官方公告（2026-12-10）：本次汽、柴油价格不作调整。')
 
   const controlled = forecastTrend({

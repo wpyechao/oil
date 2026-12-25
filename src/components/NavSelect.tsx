@@ -155,7 +155,7 @@ export default function NavSelect({
           )}
         </span>
         <span className="nav-field__value">{selected?.label ?? value}</span>
-        <ChevronDown className="nav-field__chev" size={14} strokeWidth={2.2} aria-hidden="true" />
+        <ChevronDown className="nav-field__chev" size={14} strokeWidth={1.8} aria-hidden="true" />
       </button>
 
       {open ? (
@@ -196,7 +196,7 @@ export default function NavSelect({
                   {option.note ? <span className="nav-menu__note">{option.note}</span> : null}
                 </span>
                 {isSelected ? (
-                  <Check className="nav-menu__check" size={14} strokeWidth={2.5} aria-hidden="true" />
+                  <Check className="nav-menu__check" size={14} strokeWidth={1.8} aria-hidden="true" />
                 ) : null}
               </button>
             )

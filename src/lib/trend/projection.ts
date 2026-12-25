@@ -32,7 +32,7 @@ export type GradeProjection = {
   perLiter: GradeChange
   /** 每吨的点值与误差区间（正幅度） */
   perTon: { point: number; min: number; max: number }
-  /** 油品卡小字：预计下调 0.19 元/L、官方下调 0.21 元/L、预计搁浅 */
+  /** 油品卡小字：预计下调 0.19 元/L、官方下调 0.21 元/L、搁浅、官方搁浅 */
   caption: string
   /** 主视觉下方：约 257 元/吨 / 官方 100 元/吨 */
   perTonText: string
@@ -94,9 +94,16 @@ export function projectGrade(trend: Trend, grade: FuelGrade): GradeProjection {
     perTon,
     caption:
       direction === 'flat'
-        ? `${prefix}搁浅`
+        ? official
+          ? '官方搁浅'
+          : '搁浅'
         : `${prefix}${directionLabel} ${perLiter.point.toFixed(2)} 元/L`,
-    perTonText: `${official ? '官方' : '约'} ${formatInt(perTon.point)} 元/吨`,
+    perTonText:
+      direction === 'flat'
+        ? official
+          ? '本次不作调整'
+          : '未达 50 元/吨调整线'
+        : `${official ? '官方' : '约'} ${formatInt(perTon.point)} 元/吨`,
     asOfText: official
       ? trend.asOfLabel
       : `行情截至 ${trend.asOfLabel} · 第 ${trend.elapsedWorkdays}/${trend.totalWorkdays} 个工作日`,

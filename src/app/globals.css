@@ -6,6 +6,25 @@
   font-display: swap;
 }
 
+@font-face {
+  font-family: "Noto Sans SC Display";
+  src: url("/fonts/noto-sans-sc-display-700.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+3001-3002, U+4e0a-4e0b, U+4e0d-4e0e, U+4e1c, U+4e91, U+4eac, U+4eca, U+4ef7,
+    U+4f1a, U+4f5c, U+4fe1, U+5143, U+516c, U+5185, U+5230, U+52a0, U+5317, U+5357, U+53d8,
+    U+53e3-53e4, U+5409, U+540e, U+5428, U+548c, U+56db, U+590f, U+591a, U+5929, U+5b81, U+5b89,
+    U+5b98, U+5c11, U+5c71, U+5ddd-5dde, U+5e03, U+5e7f, U+5e86, U+5ea6, U+5efa, U+5f85, U+5fbd,
+    U+600e, U+6293, U+636e, U+6392, U+6401, U+6570, U+6574, U+65b0, U+65b9, U+65e5, U+65f6,
+    U+660e, U+6682, U+6708, U+672a, U+672c, U+6797, U+679c, U+6837, U+683c, U+6b21, U+6c5f,
+    U+6c7d, U+6ca1, U+6cb3, U+6cb9, U+6d25, U+6d45, U+6d4b, U+6d59, U+6d77, U+6da8, U+6e56,
+    U+7231, U+7518, U+7586, U+7684, U+7701, U+798f, U+7a97, U+7ad9, U+7ebf, U+7ed3, U+7eed,
+    U+7f6e, U+8001, U+8083, U+822a, U+82b1, U+82cf, U+8499, U+85cf, U+864e, U+884c, U+897f,
+    U+89c2, U+8ba1, U+8c03, U+8d35, U+8d39, U+8dcc, U+8dd1, U+8fbd-8fbe, U+90fd, U+91cd, U+91cf,
+    U+9655, U+9752, U+9884, U+9ed1, U+9f99, U+ff0c, U+ff1a;
+}
+
 /* =========================================================
    Tokens — every colour and font family lives here.
    ========================================================= */
@@ -46,7 +65,7 @@
   --track-radius: 3px;
   --shadow: 0 20px 50px rgba(0, 0, 0, 0.32);
   --font-body: "Instrument Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-  --font-display: "Instrument Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-display: "Noto Sans SC Display", "Instrument Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --font-num: "Bahnschrift", "DIN Alternate", "Instrument Sans", "Arial Narrow", "Microsoft YaHei", sans-serif;
   --page-bg:
     radial-gradient(900px 480px at 88% -8%, rgba(255, 180, 0, 0.16), transparent 62%),
@@ -93,7 +112,7 @@
   --track-radius: 1px;
   --shadow: inset 0 1px 0 rgba(236, 240, 244, 0.06), 0 22px 50px rgba(0, 0, 0, 0.55);
   --font-body: "Instrument Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-  --font-display: "Bahnschrift", "DIN Alternate", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-display: "Noto Sans SC Display", "Bahnschrift", "DIN Alternate", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --font-num: "Bahnschrift", "DIN Alternate", "Arial Narrow", "Microsoft YaHei", sans-serif;
   --page-bg:
     radial-gradient(1000px 520px at 84% -12%, rgba(154, 32, 27, 0.24), transparent 60%),
@@ -144,7 +163,7 @@
   --track-radius: 99px;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 22px 48px rgba(0, 0, 0, 0.07);
   --font-body: "Instrument Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-  --font-display: "Instrument Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-display: "Noto Sans SC Display", "Instrument Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --font-num: "Instrument Sans", "PingFang SC", "Microsoft YaHei", sans-serif;
   --page-bg:
     radial-gradient(1000px 500px at 90% -10%, rgba(0, 0, 0, 0.045), transparent 60%),
@@ -189,7 +208,7 @@
   --track-radius: 2px;
   --shadow: 0 0 0 1px rgba(0, 240, 255, 0.06), 0 24px 60px rgba(0, 0, 0, 0.5), 0 0 42px rgba(0, 240, 255, 0.06);
   --font-body: "Instrument Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-  --font-display: "Instrument Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-display: "Noto Sans SC Display", "Instrument Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --font-num: ui-monospace, "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   --page-bg:
     linear-gradient(rgba(0, 240, 255, 0.05) 1px, transparent 1px) 0 0 / 100% 44px,
@@ -236,7 +255,7 @@
   --track-radius: 999px;
   --shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04), 0 24px 58px rgba(0, 0, 0, 0.55);
   --font-body: "Instrument Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-  --font-display: "Instrument Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-display: "Noto Sans SC Display", "Instrument Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --font-num: "Bahnschrift", "DIN Alternate", "Instrument Sans", "Microsoft YaHei", sans-serif;
   --page-bg:
     radial-gradient(900px 500px at 86% -12%, rgba(255, 255, 255, 0.06), transparent 62%),
@@ -282,7 +301,7 @@
   --track-radius: 2px;
   --shadow: inset 0 1px 0 rgba(255, 236, 198, 0.06), 0 22px 50px rgba(0, 0, 0, 0.55);
   --font-body: "Instrument Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-  --font-display: "Bahnschrift", "DIN Alternate", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-display: "Noto Sans SC Display", "Bahnschrift", "DIN Alternate", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --font-num: "Bahnschrift", "DIN Alternate", "Arial Narrow", "Microsoft YaHei", sans-serif;
   --page-bg:
     radial-gradient(900px 480px at 86% -10%, rgba(217, 164, 65, 0.15), transparent 60%),
@@ -332,7 +351,7 @@
   --track-radius: 999px;
   --shadow: inset 0 1px 0 #ffffff, 0 1px 2px rgba(40, 75, 110, 0.06), 0 22px 48px rgba(40, 80, 120, 0.13);
   --font-body: "Instrument Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-  --font-display: "Instrument Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --font-display: "Noto Sans SC Display", "Instrument Sans", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
   --font-num: "Bahnschrift", "DIN Alternate", "Instrument Sans", "Microsoft YaHei", sans-serif;
   --page-bg:
     radial-gradient(900px 520px at 86% -12%, rgba(255, 255, 255, 0.95), transparent 60%),
@@ -370,7 +389,7 @@ body {
   color: var(--ink);
   font-family: var(--font-body);
   font-size: 16px;
-  line-height: 1.55;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   transition: background-color 0.25s ease, color 0.25s ease;
@@ -419,8 +438,8 @@ button:disabled {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
   margin-left: 4px;
   flex: none;
   vertical-align: -2px;
@@ -450,9 +469,9 @@ button:disabled {
   box-shadow: var(--shadow);
   color: var(--ink-soft);
   font-family: var(--font-body);
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 450;
-  line-height: 1.55;
+  line-height: 1.6;
   letter-spacing: 0;
   text-align: left;
   white-space: normal;
@@ -559,7 +578,7 @@ button:disabled {
 .brand__text small {
   margin-top: 2px;
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   letter-spacing: 0.02em;
 }
 
@@ -574,7 +593,7 @@ button:disabled {
 
 .topbar__stamp {
   font-family: var(--font-num);
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -796,9 +815,9 @@ button:disabled {
 
 .nav-menu__note {
   color: var(--muted);
-  font-size: 0.66rem;
+  font-size: 0.75rem;
   font-weight: 450;
-  line-height: 1.35;
+  line-height: 1.45;
   white-space: normal;
 }
 
@@ -920,7 +939,7 @@ button:disabled {
   margin: 8px 0 0;
   font-family: var(--font-display);
   font-size: clamp(1.85rem, 3.6vw, 2.95rem);
-  font-weight: 650;
+  font-weight: 700;
   line-height: 1.08;
   letter-spacing: -0.015em;
   color: var(--ink);
@@ -1003,7 +1022,8 @@ button:disabled {
 .clock__label {
   margin-top: 4px;
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
+  font-weight: 500;
   letter-spacing: 0.1em;
 }
 
@@ -1111,8 +1131,13 @@ button:disabled {
 .trend__verb {
   font-family: var(--font-display);
   font-size: clamp(1.05rem, 1.5vw, 1.28rem);
-  font-weight: 650;
+  font-weight: 700;
   color: var(--ink);
+}
+
+.trend__verb--flat {
+  font-size: clamp(1.7rem, 3vw, 2.4rem);
+  line-height: 1.12;
 }
 
 .trend__amount {
@@ -1151,11 +1176,16 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 
+.trend__tonnage--flat {
+  color: var(--ink-soft);
+  font-size: 0.86rem;
+}
+
 .trend__asof {
   margin: 2px 0 0;
   color: var(--muted);
-  font-size: 0.7rem;
-  line-height: 1.45;
+  font-size: 0.75rem;
+  line-height: 1.55;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1242,7 +1272,7 @@ button:disabled {
 .gauge__cap {
   margin-top: 5px;
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
 }
 
 .confidence__text {
@@ -1255,15 +1285,15 @@ button:disabled {
   margin: 0 0 5px;
   font-family: var(--font-display);
   font-size: 0.86rem;
-  font-weight: 650;
+  font-weight: 700;
   color: var(--ink);
 }
 
 .confidence__text p {
   margin: 0 0 6px;
   color: var(--muted);
-  font-size: 0.76rem;
-  line-height: 1.55;
+  font-size: 0.78rem;
+  line-height: 1.6;
 }
 
 .confidence__text p:last-child {
@@ -1308,7 +1338,7 @@ button:disabled {
   margin: 0;
   font-family: var(--font-display);
   font-size: clamp(1.3rem, 2.2vw, 1.75rem);
-  font-weight: 650;
+  font-weight: 700;
   line-height: 1.15;
   letter-spacing: -0.01em;
 }
@@ -1319,7 +1349,7 @@ button:disabled {
   color: var(--muted);
   font-family: var(--font-body);
   font-size: 0.8rem;
-  font-weight: 450;
+  font-weight: 500;
   letter-spacing: 0;
   vertical-align: baseline;
 }
@@ -1377,7 +1407,7 @@ button:disabled {
 
 .grade__hint {
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .grade__price {
@@ -1398,12 +1428,12 @@ button:disabled {
 .grade__price i {
   font-style: normal;
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .grade__state {
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 .grade.is-active .grade__state {
@@ -1421,9 +1451,9 @@ button:disabled {
 .grade__forecast {
   color: var(--muted);
   font-family: var(--font-num);
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1476,7 +1506,7 @@ button:disabled {
   margin: 0;
   font-family: var(--font-display);
   font-size: clamp(1.34rem, 2.2vw, 1.9rem);
-  font-weight: 650;
+  font-weight: 700;
   line-height: 1.18;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
@@ -1494,6 +1524,17 @@ button:disabled {
   font-size: 0.78rem;
   line-height: 1.55;
   font-variant-numeric: tabular-nums;
+}
+
+.impact__note {
+  margin: 0;
+  padding: 18px 0 2px;
+  border-top: 1px solid var(--line);
+  color: var(--ink-soft);
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 1.6vw, 1.2rem);
+  font-weight: 700;
+  line-height: 1.5;
 }
 
 /* =========================================================
@@ -1531,7 +1572,7 @@ button:disabled {
 
 .chart-tip span {
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
 }
 
 .chart-tip strong {
@@ -1541,32 +1582,56 @@ button:disabled {
   font-variant-numeric: tabular-nums;
 }
 
-.chart__legend {
+.chart-tip em {
+  color: var(--muted);
+  font-style: normal;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart__note {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  gap: 7px;
   margin: 10px 0 0;
   color: var(--muted);
-  font-size: 0.76rem;
+  font-size: 0.75rem;
+  line-height: 1.5;
 }
 
-.chart__key {
-  display: inline-block;
+.chart__avg-line {
   width: 18px;
-  height: 8px;
-  border-radius: 2px;
+  height: 0;
+  flex: none;
+  border-top: 2px dashed var(--accent-2);
 }
 
-.chart__key--current {
-  background: var(--accent);
+.chart__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 12px;
+  padding: 7px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--pill-radius);
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 0.78rem;
+  font-weight: 600;
+  transition: border-color 0.15s ease, color 0.15s ease;
 }
 
-.chart__key--avg {
-  width: 0;
-  height: 12px;
-  border-left: 2px dashed var(--accent-2);
-  border-radius: 0;
+.chart__toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.chart__toggle svg {
+  transition: transform 0.2s ease;
+}
+
+.chart__toggle svg.is-flipped {
+  transform: rotate(180deg);
 }
 
 /* =========================================================
@@ -1606,6 +1671,7 @@ button:disabled {
   margin: 6px 0 10px;
   font-family: var(--font-display);
   font-size: clamp(1.6rem, 3vw, 2.2rem);
+  font-weight: 700;
   line-height: 1.15;
 }
 
@@ -1628,7 +1694,8 @@ button:disabled {
   flex-wrap: wrap;
   gap: 8px 16px;
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
+  line-height: 1.6;
   letter-spacing: 0.02em;
 }
 
@@ -5082,6 +5149,469 @@ button:disabled {
 }
 
 /* =========================================================
+   Unslop polish — quieter glow, fewer motion loops
+   ========================================================= */
+
+/* 机械废土：保留飘尘、仪表刻度环、进度条斜纹三处循环 */
+:root[data-theme="wasteland"] .hero::after,
+:root[data-theme="wasteland"] .topbar::after,
+:root[data-theme="wasteland"] .hero__kicker::before,
+:root[data-theme="wasteland"] .grade.is-active::after {
+  animation: none;
+}
+
+/* 赛博朋克：徽记改单一主色；保留扫描线、进度流与截止标呼吸 */
+:root[data-theme="cyber"] .brand__mark {
+  background: var(--accent);
+  color: #031018;
+  filter: none;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+
+:root[data-theme="cyber"] .brand__mark::after {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.26), transparent 48%);
+}
+
+:root[data-theme="cyber"] .app::after,
+:root[data-theme="cyber"] .topbar::after,
+:root[data-theme="cyber"] .brand__text strong,
+:root[data-theme="cyber"] .grade.is-active .grade__price b,
+:root[data-theme="cyber"] .panel::before,
+:root[data-theme="cyber"] .panel::after {
+  animation: none;
+}
+
+:root[data-theme="cyber"] .app::after {
+  content: none;
+}
+
+:root[data-theme="cyber"] .clock__label::before {
+  content: none;
+}
+
+/* 工业灯箱：去掉品牌/价格/面板的泛光，保留灯管、倒计时与进度高光 */
+:root[data-theme="lamp"] .topbar::after,
+:root[data-theme="lamp"] .hero__main::after,
+:root[data-theme="lamp"] .brand__mark::after,
+:root[data-theme="lamp"] .grade.is-active::before,
+:root[data-theme="lamp"] .gauge::before {
+  animation: none;
+}
+
+:root[data-theme="lamp"] .brand__mark {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 -2px 3px rgba(120, 64, 0, 0.35);
+}
+
+:root[data-theme="lamp"] .brand__text strong,
+:root[data-theme="lamp"] .grade.is-active .grade__price b {
+  text-shadow: none;
+}
+
+:root[data-theme="lamp"] .due-tag {
+  box-shadow: 0 0 0 1px rgba(92, 54, 0, 0.65), 0 0 12px rgba(255, 180, 0, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+:root[data-theme="lamp"] .panel::after {
+  box-shadow: 0 0 9px rgba(255, 180, 0, 0.42);
+}
+
+/* 柴油朋克：保留大齿轮、烟囱灯与进度流光，铜管/导轨/品牌扫光变静态 */
+:root[data-theme="diesel"] .topbar::after,
+:root[data-theme="diesel"] .brand__mark::after,
+:root[data-theme="diesel"] .panel::after,
+:root[data-theme="diesel"] .grade.is-active::after,
+:root[data-theme="diesel"] .gauge::before {
+  animation: none;
+}
+
+/* 液态金属：去掉柔焦流体团与漂浮液滴，只保留徽记形变与进度流光 */
+:root[data-theme="liquid"] .hero::after,
+:root[data-theme="liquid"] .hero__trend::before,
+:root[data-theme="liquid"] .hero__trend::after {
+  content: none;
+}
+
+:root[data-theme="liquid"] .topbar::after,
+:root[data-theme="liquid"] .hero::before,
+:root[data-theme="liquid"] .hero__main::after,
+:root[data-theme="liquid"] .panel,
+:root[data-theme="liquid"] .panel::before,
+:root[data-theme="liquid"] .gauge::before,
+:root[data-theme="liquid"] .clock__num,
+:root[data-theme="liquid"] .gauge__num {
+  animation: none;
+}
+
+:root[data-theme="liquid"] .hero__main::after {
+  opacity: 0.45;
+}
+
+:root[data-theme="liquid"] .clock__num,
+:root[data-theme="liquid"] .gauge__num {
+  background-position: 50% 0;
+}
+
+/* =========================================================
+   Round 6 — skeuomorphic motion redesign (5 themed skins)
+   One physical metaphor per skin; visible but calm transform/opacity loops.
+   warm / mono stay still.
+   ========================================================= */
+
+.grade,
+.refresh,
+.chart__toggle {
+  transition: color 0.18s ease, background-color 0.18s ease, border-color 0.18s ease,
+    transform 0.12s ease;
+}
+
+.grade:active,
+.refresh:active:not(:disabled),
+.chart__toggle:active {
+  transform: translateY(1px);
+}
+
+/* 到期圆点保留心跳，只放慢频率；极简未来·黑/白仍由各自规则关闭 */
+.due-tag::before {
+  animation-duration: 2s;
+}
+
+:root[data-theme="cyber"] .due-tag {
+  animation-duration: 3.2s;
+}
+
+html[data-motion="paused"] .app::before,
+html[data-motion="paused"] .app::after,
+html[data-motion="paused"] .app *,
+html[data-motion="paused"] .app *::before,
+html[data-motion="paused"] .app *::after,
+[data-offscreen],
+[data-offscreen]::before,
+[data-offscreen]::after,
+[data-offscreen] *,
+[data-offscreen] *::before,
+[data-offscreen] *::after {
+  animation-play-state: paused !important;
+}
+
+/* ---- 机械废土：风沙掠过钢铁，警示带与仪表运转 ---- */
+
+:root[data-theme="wasteland"] .app::after {
+  inset: -90px;
+  animation: wt-dust-drift 9s ease-in-out infinite alternate;
+}
+
+@keyframes wt-dust-drift {
+  from {
+    transform: translate3d(-52px, -26px, 0);
+    opacity: 0.58;
+  }
+  to {
+    transform: translate3d(52px, 26px, 0);
+    opacity: 0.86;
+  }
+}
+
+:root[data-theme="wasteland"] .hero::after {
+  left: -48px;
+  right: -48px;
+  animation: wt-hazard-glide 6.5s ease-in-out infinite alternate;
+}
+
+@keyframes wt-hazard-glide {
+  from {
+    transform: translateX(-32px);
+  }
+  to {
+    transform: translateX(32px);
+  }
+}
+
+:root[data-theme="wasteland"] .hero__kicker::before {
+  animation: wt-beacon-glow 3.6s ease-in-out infinite;
+}
+
+:root[data-theme="wasteland"] .grade.is-active::after {
+  animation: wt-beacon-glow 4.2s ease-in-out infinite;
+  animation-delay: -1.4s;
+}
+
+@keyframes wt-beacon-glow {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  46%,
+  54% {
+    opacity: 0.28;
+  }
+}
+
+:root[data-theme="wasteland"] .gauge::before {
+  animation: wt-ring 16s linear infinite;
+}
+
+@keyframes wt-ring {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+:root[data-theme="wasteland"] .window-gauge__fill {
+  animation: wt-fill 4.8s linear infinite;
+}
+
+/* ---- 赛博朋克：扫描光带掠过，霓虹灯与天际线低频呼吸 ---- */
+
+:root[data-theme="cyber"] .app::before {
+  animation: none;
+}
+
+:root[data-theme="cyber"] .app::after {
+  content: "";
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(0, 240, 255, 0.16) 40%,
+    rgba(255, 43, 214, 0.13) 58%,
+    transparent 100%
+  );
+  animation: cy-beam 8s linear infinite;
+}
+
+:root[data-theme="cyber"] .hero__trend::before {
+  animation: cy-skyline 6s ease-in-out infinite alternate;
+}
+
+@keyframes cy-skyline {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 0.9;
+  }
+}
+
+:root[data-theme="cyber"] .brand__text strong {
+  animation: cy-buzz 7s steps(1, end) infinite;
+}
+
+@keyframes cy-buzz {
+  0%,
+  80%,
+  85%,
+  100% {
+    opacity: 1;
+  }
+  81% {
+    opacity: 0.5;
+  }
+  83% {
+    opacity: 0.82;
+  }
+}
+
+:root[data-theme="cyber"] .grade.is-active .grade__price b {
+  animation: cy-jolt 6s steps(1, end) infinite;
+}
+
+@keyframes cy-jolt {
+  0%,
+  62%,
+  66%,
+  100% {
+    transform: translateX(0);
+  }
+  63% {
+    transform: translateX(1px);
+  }
+  64% {
+    transform: translateX(-1px);
+  }
+  65% {
+    transform: translateX(0.5px);
+  }
+}
+
+:root[data-theme="cyber"] .window-gauge__fill {
+  animation: cy-flow 2.6s linear infinite;
+}
+
+:root[data-theme="cyber"] .panel::before,
+:root[data-theme="cyber"] .panel::after {
+  animation: none;
+}
+
+/* ---- 工业灯箱：玻璃扫光、灯管偶闪与暖光呼吸 ---- */
+
+:root[data-theme="lamp"] .hero__main::after {
+  animation: lp-sheen 6s ease-in-out infinite;
+}
+
+:root[data-theme="lamp"] .panel::after {
+  animation: lp-tube 6s steps(1, end) infinite;
+}
+
+:root[data-theme="lamp"] .panel:nth-of-type(3)::after {
+  animation-delay: -2s;
+}
+
+:root[data-theme="lamp"] .panel:nth-of-type(4)::after {
+  animation-delay: -4s;
+}
+
+:root[data-theme="lamp"] .gauge::before {
+  animation: lp-ring 16s linear infinite;
+}
+
+:root[data-theme="lamp"] .clock__num {
+  animation: lp-clock 4.8s ease-in-out infinite;
+}
+
+:root[data-theme="lamp"] .brand__mark::after {
+  animation: lp-gloss 5.2s ease-in-out infinite;
+}
+
+:root[data-theme="lamp"] .window-gauge__fill::after {
+  background-position: 50% 0;
+  animation: lp-flow 4.2s linear infinite;
+}
+
+:root[data-theme="lamp"] .grade.is-active::before {
+  animation: lp-tube 5.4s steps(1, end) infinite;
+}
+
+/* ---- 柴油朋克：重型齿轮、压力灯、黄铜反光与铜管暖光 ---- */
+
+:root[data-theme="diesel"] .hero::after {
+  animation: dp-gear 22s linear infinite;
+}
+
+:root[data-theme="diesel"] .gauge::before {
+  animation: dp-gear 16s linear infinite reverse;
+}
+
+:root[data-theme="diesel"] .hero__kicker::before {
+  animation: dp-led 3.4s ease-in-out infinite;
+}
+
+@keyframes dp-led {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+:root[data-theme="diesel"] .brand__mark::after {
+  inset: -1px;
+  background: linear-gradient(112deg, transparent 36%, rgba(255, 248, 222, 0.72) 50%, transparent 64%);
+  background-size: 100% 100%;
+  transform: translateX(-140%);
+  animation: dp-glint 6s ease-in-out infinite;
+}
+
+@keyframes dp-glint {
+  0%,
+  58% {
+    transform: translateX(-140%);
+  }
+  76%,
+  100% {
+    transform: translateX(140%);
+  }
+}
+
+:root[data-theme="diesel"] .panel::after {
+  background-position: 50% 0;
+  animation: dp-pipe-breathe 4.6s ease-in-out infinite alternate;
+}
+
+@keyframes dp-pipe-breathe {
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+:root[data-theme="diesel"] .grade.is-active::after {
+  animation: dp-lamp 3.2s ease-in-out infinite;
+}
+
+:root[data-theme="diesel"] .window-gauge__fill::after {
+  animation: dp-flow 3.8s linear infinite;
+}
+
+/* ---- 液态金属：铬银流体缓慢变形、光泽滑过与金属滴悬停 ---- */
+
+:root[data-theme="liquid"] .brand__mark {
+  animation: lm-mark 6s ease-in-out infinite;
+}
+
+:root[data-theme="liquid"] .hero__main::after {
+  inset: -10%;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.88) 38%,
+    rgba(160, 196, 225, 0.45) 46%,
+    transparent 56%,
+    rgba(255, 255, 255, 0.62) 70%,
+    transparent 82%
+  );
+  background-size: 100% 100%;
+  background-position: 0 0;
+  animation: lm-sheen 8s ease-in-out infinite alternate;
+}
+
+@keyframes lm-sheen {
+  from {
+    transform: translateX(-10%);
+    opacity: 0.24;
+  }
+  to {
+    transform: translateX(10%);
+    opacity: 0.68;
+  }
+}
+
+:root[data-theme="liquid"] .hero__trend::after {
+  content: "";
+  animation: lm-drop-float 5s ease-in-out infinite;
+}
+
+@keyframes lm-drop-float {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-8px) scale(1.08);
+  }
+}
+
+:root[data-theme="liquid"] .gauge::before {
+  animation: lm-ring 14s linear infinite;
+}
+
+:root[data-theme="liquid"] .clock__num {
+  background-position: 0 0;
+  animation: lm-text 7s linear infinite;
+}
+
+:root[data-theme="liquid"] .window-gauge__fill {
+  animation: lm-flow 4.4s linear infinite;
+}
+
+:root[data-theme="liquid"] .gauge__num {
+  animation: none;
+}
+
+/* =========================================================
    Responsive
    ========================================================= */
 
@@ -5307,8 +5837,12 @@ button:disabled {
     font-size: 2.5rem;
   }
 
-  .chart__legend {
-    row-gap: 4px;
+  .chart__note {
+    align-items: flex-start;
+  }
+
+  .chart__avg-line {
+    margin-top: 9px;
   }
 }
 

@@ -77,6 +77,33 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
     }
   }, [])
 
+  useEffect(() => {
+    const sync = () => {
+      document.documentElement.dataset.motion =
+        document.visibilityState === 'hidden' ? 'paused' : 'running'
+    }
+    sync()
+    document.addEventListener('visibilitychange', sync)
+    return () => document.removeEventListener('visibilitychange', sync)
+  }, [])
+
+  useEffect(() => {
+    if (!data) return
+    if (typeof IntersectionObserver === 'undefined') return
+    const targets = Array.from(document.querySelectorAll<HTMLElement>('.hero, .panel'))
+    if (targets.length === 0) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          entry.target.toggleAttribute('data-offscreen', !entry.isIntersecting)
+        }
+      },
+      { rootMargin: '80px 0px' },
+    )
+    targets.forEach((target) => observer.observe(target))
+    return () => observer.disconnect()
+  }, [data])
+
   function chooseTheme(next: ThemeId) {
     setTheme(next)
     document.documentElement.dataset.theme = next
@@ -165,11 +192,11 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
 
   const trendIcon =
     direction === 'up' ? (
-      <ArrowUpRight size={14} strokeWidth={2.4} aria-hidden="true" />
+      <ArrowUpRight size={14} strokeWidth={1.8} aria-hidden="true" />
     ) : direction === 'down' ? (
-      <ArrowDownRight size={14} strokeWidth={2.4} aria-hidden="true" />
+      <ArrowDownRight size={14} strokeWidth={1.8} aria-hidden="true" />
     ) : (
-      <Minus size={14} strokeWidth={2.4} aria-hidden="true" />
+      <Minus size={14} strokeWidth={1.8} aria-hidden="true" />
     )
   const trendChip = gradeView
     ? gradeView.status === 'official'
@@ -191,7 +218,7 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
         <div className="topbar__inner">
           <div className="brand">
             <span className="brand__mark" aria-hidden="true">
-              <Fuel size={18} strokeWidth={2.4} />
+              <Fuel size={18} strokeWidth={1.8} />
             </span>
             <span className="brand__text">
               <strong>爱老虎油</strong>
@@ -204,7 +231,7 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
                 抓取于 {data.updatedLabel}
                 <InfoTip
                   align="end"
-                  label="今日油价来自 qiyoujiage.com 省页解析；调价预测基于实时原油行情模型，快照缓存 30 分钟，点刷新只强刷预测。"
+                  label="今日油价来自 qiyoujiage.com 省页解析（31 省最高零售价，非油站实价）；调价预测基于实时原油行情模型，非官方结果；快照缓存 30 分钟，点刷新只强刷预测，最终以国家发改委公告为准。"
                 />
               </span>
             ) : null}
@@ -213,7 +240,7 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
               ariaLabel="切换地区"
               value={activeName}
               options={PROVINCE_NAMES.map((name) => ({ value: name, label: name }))}
-              icon={<MapPin size={13} strokeWidth={2.2} />}
+              icon={<MapPin size={14} strokeWidth={1.8} />}
               onChange={(next) => {
                 if (isProvinceName(next)) chooseProvince(next)
               }}
@@ -241,8 +268,8 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
               title={loading ? '刷新中' : '刷新调价预测'}
             >
               <RefreshCw
-                size={14}
-                strokeWidth={2.2}
+                size={16}
+                strokeWidth={1.8}
                 className={loading ? 'is-spinning' : undefined}
                 aria-hidden="true"
               />
@@ -297,25 +324,32 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
                     {trendIcon}
                     {trendChip}
                   </span>
-                  <InfoTip
-                    align="end"
-                    label={
-                      gradeView
-                        ? gradeView.info
-                        : '调价预测暂不可用，稍后刷新重试；最终以国家发改委公告为准。'
-                    }
-                  />
                 </div>
                 {gradeView ? (
                   <>
-                    <div className="trend__headline">
-                      <span className="trend__verb">{gradeView.headline}</span>
-                      <span className="trend__amount">
-                        <b>{formatRange(gradeView.perLiter)}</b>
-                        <i>元/L</i>
-                      </span>
-                    </div>
-                    <p className="trend__tonnage">{gradeView.perTonText}</p>
+                    {direction === 'flat' ? (
+                      <>
+                        <div className="trend__headline">
+                          <span className="trend__verb trend__verb--flat">
+                            {gradeView.headline}
+                          </span>
+                        </div>
+                        <p className="trend__tonnage trend__tonnage--flat">
+                          {gradeView.perTonText}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <div className="trend__headline">
+                          <span className="trend__verb">{gradeView.headline}</span>
+                          <span className="trend__amount">
+                            <b>{formatRange(gradeView.perLiter)}</b>
+                            <i>元/L</i>
+                          </span>
+                        </div>
+                        <p className="trend__tonnage">{gradeView.perTonText}</p>
+                      </>
+                    )}
                     <p className="trend__asof">{gradeView.asOfText}</p>
                   </>
                 ) : (
@@ -324,11 +358,11 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
                 <div className="confidence">
                   <ConfidenceGauge
                     value={gradeView ? gradeView.confidence : null}
-                    caption={gradeView?.status === 'official' ? '官方已公布' : '估算置信度'}
+                    caption={gradeView?.status === 'official' ? '官方' : '估算'}
                   />
                   <div className="confidence__text">
                     <h2>
-                      {gradeView?.status === 'official' ? '官方结果' : '估算置信度'}
+                      {gradeView?.status === 'official' ? '官方结果' : '置信度'}
                       <InfoTip
                         align="center"
                         side="top"
@@ -346,7 +380,7 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
                           ? (gradeView.calendarWarning ??
                             (gradeView.stale
                               ? '行情源降级，已下调置信度'
-                              : '按工作日进度、数据质量与政策风险综合评估'))
+                              : '6 因子加权 · 非官方概率'))
                           : '等待预测数据'}
                     </p>
                   </div>
@@ -356,16 +390,10 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
 
             <section className="panel" aria-labelledby="today-title">
               <div className="panel__head">
-                <div>
-                  <p className="panel__label">
-                    今日油价
-                    <InfoTip label="31 省最高零售价，来自 qiyoujiage.com；各标号小字为按当前模型测算、公告发布后按官方结果折算的预计涨跌。" />
-                  </p>
-                  <h2 className="panel__title" id="today-title">
-                    {activeName} 油价
-                    <span className="panel__title-sub">最高零售价 · 元/升</span>
-                  </h2>
-                </div>
+                <h2 className="panel__title" id="today-title">
+                  {activeName}油价
+                  <span className="panel__title-sub">最高零售价 · 元/升</span>
+                </h2>
               </div>
               <div className="grades" role="group" aria-label="油品价格，点击切换测算口径">
                 {GRADES.map((item) => {
@@ -406,63 +434,44 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
 
             <section className="panel" aria-labelledby="impact-title">
               <div className="panel__head">
-                <div>
-                  <p className="panel__label">
-                    调价影响测算
-                    <InfoTip
-                      label={`按当前所选油品的最高零售价与 ${AVG_FUEL_PER_100KM.toFixed(1)} L/100km 平均油耗估算：加 50L 的花费变化、200 元能多加/少加多少油，以及这些油能多跑/少跑多少公里；涨跌口径为模型预计（官方公告后为官方结果），未计入油站优惠。`}
-                    />
-                  </p>
-                  <h2 className="panel__title" id="impact-title">
-                    加 50L / 200 元会怎样
-                    <span className="panel__title-sub">
-                      {activeName} · {gradeMeta.label}
-                      {gradePrice !== null ? ` ${gradePrice.toFixed(2)} 元/L` : ''}
-                    </span>
-                  </h2>
-                </div>
+                <h2 className="panel__title" id="impact-title">
+                  加 50L / 200 元会怎样
+                  <span className="panel__title-sub">
+                    {activeName} · {gradeMeta.label}
+                    {gradePrice !== null ? ` ${gradePrice.toFixed(2)} 元/L` : ''}
+                  </span>
+                </h2>
               </div>
               {impact ? (
-                <div className="impact__grid">
-                  <div className="impact__item">
-                    <span className="impact__tag">加 50L</span>
-                    <p className={`impact__value ${impactTone}`}>
-                      {impact.direction === 'flat' ? (
-                        '不涨不跌'
-                      ) : (
-                        <>
-                          {costVerb} <b>{formatRange(impact.cost50, 2, true)}</b> 元
-                        </>
-                      )}
-                    </p>
+                impact.direction === 'flat' ? (
+                  <p className="impact__note">
+                    <b>{gradeView?.status === 'official' ? '官方搁浅' : '预计搁浅'}</b>
+                    ，加 50L 与 200 元的花费和油量都不变。
+                  </p>
+                ) : (
+                  <div className="impact__grid">
+                    <div className="impact__item">
+                      <span className="impact__tag">加 50L</span>
+                      <p className={`impact__value ${impactTone}`}>
+                        {costVerb} <b>{formatRange(impact.cost50, 2, true)}</b> 元
+                      </p>
+                    </div>
+                    <div className="impact__item">
+                      <span className="impact__tag">加 200 元</span>
+                      <p className={`impact__value ${impactTone}`}>
+                        {literVerb} <b>{formatRange(impact.liters200Change, 2, true)}</b> L
+                      </p>
+                    </div>
+                    <div className="impact__item">
+                      <span className="impact__tag">
+                        续航 · {AVG_FUEL_PER_100KM.toFixed(1)}L/100km
+                      </span>
+                      <p className={`impact__value ${impactTone}`}>
+                        {kmVerb} <b>{formatRange(kmChange, 1, true)}</b> km
+                      </p>
+                    </div>
                   </div>
-                  <div className="impact__item">
-                    <span className="impact__tag">加 200 元</span>
-                    <p className={`impact__value ${impactTone}`}>
-                      {impact.direction === 'flat' ? (
-                        '油量不变'
-                      ) : (
-                        <>
-                          {literVerb} <b>{formatRange(impact.liters200Change, 2, true)}</b> L
-                        </>
-                      )}
-                    </p>
-                  </div>
-                  <div className="impact__item">
-                    <span className="impact__tag">
-                      续航 · {AVG_FUEL_PER_100KM.toFixed(1)}L/100km
-                    </span>
-                    <p className={`impact__value ${impactTone}`}>
-                      {impact.direction === 'flat' ? (
-                        '续航不变'
-                      ) : (
-                        <>
-                          {kmVerb} <b>{formatRange(kmChange, 1, true)}</b> km
-                        </>
-                      )}
-                    </p>
-                  </div>
-                </div>
+                )
               ) : (
                 <p className="panel__hint">本轮调价预测还没出来，暂时没法测算。</p>
               )}
@@ -470,13 +479,10 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
 
             <section className="panel" aria-labelledby="compare-title">
               <div className="panel__head">
-                <div>
-                  <p className="panel__label">全国对比</p>
-                  <h2 className="panel__title" id="compare-title">
-                    31 省 92# 汽油价格排行
-                    <span className="panel__title-sub">元/升 · 点柱条切省</span>
-                  </h2>
-                </div>
+                <h2 className="panel__title" id="compare-title">
+                  31 省 92# 汽油价格排行
+                  <span className="panel__title-sub">元/升 · 较全国均价差值 · 点柱切省</span>
+                </h2>
               </div>
               {chartData.length > 0 ? (
                 <ProvinceChart
@@ -492,7 +498,6 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
           </>
         ) : (
           <section className="panel state" aria-live="polite">
-            <p className="panel__label">爱老虎油</p>
             <h1>油价数据暂时没抓到</h1>
             <p>{error ?? '源站没有返回有效数据，稍后再试一次。'}</p>
             <button
@@ -502,8 +507,8 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
               disabled={loading}
             >
               <RefreshCw
-                size={14}
-                strokeWidth={2.2}
+                size={16}
+                strokeWidth={1.8}
                 className={loading ? 'is-spinning' : undefined}
                 aria-hidden="true"
               />
@@ -524,9 +529,11 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
             >
               qiyoujiage.com
             </a>{' '}
-            · 省页解析
+            · 31 省最高零售价，非油站实价
           </span>
-          <span>调价预测基于实时原油行情与 10 个工作日机制测算，最终以国家发改委公告为准</span>
+          <span>
+            调价预测基于实时原油行情与 10 个工作日机制测算，非官方结果，最终以国家发改委公告为准
+          </span>
         </div>
       </footer>
     </div>
