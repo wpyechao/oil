@@ -1,16 +1,27 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ArrowDownRight,
   ArrowUpRight,
+  Check,
   Fuel,
   MapPin,
   Minus,
   RefreshCw,
+  X,
 } from 'lucide-react'
 import { AVG_FUEL_PER_100KM, getCostImpact, rangeToKm } from '@/lib/calc'
 import { formatRange } from '@/lib/format'
+import {
+  PTR_DONE_MS,
+  PTR_ERROR_MS,
+  PTR_HOLD,
+  PTR_RETURN_MS,
+  PTR_START,
+  PTR_THRESHOLD,
+  getPullDistance,
+} from '@/lib/pull-refresh'
 import { isProvinceName, PROVINCE_NAMES } from '@/lib/regions'
 import { DEFAULT_THEME, THEMES, THEME_STORAGE_KEY, isThemeId, type ThemeId } from '@/lib/themes'
 import { projectGrade } from '@/lib/trend/projection'
@@ -30,6 +41,8 @@ type OilDashboardProps = {
   initialData: OilSnapshot | null
   initialError: string | null
 }
+
+type PtrPhase = 'idle' | 'pulling' | 'ready' | 'refreshing' | 'done' | 'error' | 'returning'
 
 function isOilSnapshot(value: unknown): value is OilSnapshot {
   if (!value || typeof value !== 'object') return false
@@ -53,6 +66,10 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
   const [theme, setTheme] = useState<ThemeId>(DEFAULT_THEME)
   const [provinceName, setProvinceName] = useState<string>(DEFAULT_PROVINCE)
   const [grade, setGrade] = useState<FuelGrade>('95')
+  const [ptrPhase, setPtrPhase] = useState<PtrPhase>('idle')
+  const loadingRef = useRef(false)
+  const ptrPhaseRef = useRef<PtrPhase>('idle')
+  const refreshRef = useRef<() => Promise<boolean>>(async () => false)
 
   useEffect(() => {
     setNow(Date.now())
@@ -104,6 +121,149 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
     return () => observer.disconnect()
   }, [data])
 
+  useEffect(() => {
+    refreshRef.current = refresh
+  })
+
+  useEffect(() => {
+    const root = document.documentElement
+    let touchId: number | null = null
+    let startX = 0
+    let startY = 0
+    let tracking = false
+    let active = false
+    let phase: PtrPhase = 'idle'
+    let timer: number | null = null
+    let cancelled = false
+
+    function setPhase(next: PtrPhase) {
+      phase = next
+      ptrPhaseRef.current = next
+      setPtrPhase(next)
+    }
+
+    function setPull(distance: number) {
+      root.style.setProperty('--ptr-pull', `${distance}px`)
+    }
+
+    function clearTimer() {
+      if (timer !== null) {
+        window.clearTimeout(timer)
+        timer = null
+      }
+    }
+
+    function atTop() {
+      return (window.scrollY || document.documentElement.scrollTop || 0) <= 0
+    }
+
+    function settle() {
+      clearTimer()
+      setPull(0)
+      setPhase('returning')
+      timer = window.setTimeout(() => {
+        if (cancelled) return
+        setPhase('idle')
+        root.style.removeProperty('--ptr-pull')
+      }, PTR_RETURN_MS)
+    }
+
+    function onTouchStart(event: TouchEvent) {
+      if (ptrPhaseRef.current !== 'idle' || loadingRef.current) return
+      if (event.touches.length !== 1 || !atTop()) return
+      const target = event.target
+      if (
+        target instanceof Element &&
+        target.closest('.nav-menu, input, textarea, select, [role="listbox"]')
+      ) {
+        return
+      }
+      const touch = event.touches[0]
+      touchId = touch.identifier
+      startX = touch.clientX
+      startY = touch.clientY
+      tracking = true
+      active = false
+    }
+
+    function onTouchMove(event: TouchEvent) {
+      if (!tracking || touchId === null) return
+      const touch = Array.from(event.touches).find((item) => item.identifier === touchId)
+      if (!touch) return
+      const dx = touch.clientX - startX
+      const dy = touch.clientY - startY
+      if (!active) {
+        if (dy < PTR_START || dy <= Math.abs(dx)) return
+        if (!atTop()) {
+          tracking = false
+          return
+        }
+        active = true
+        setPhase('pulling')
+      }
+      if (event.cancelable) event.preventDefault()
+      const distance = getPullDistance(dy)
+      setPull(distance)
+      const next = distance >= PTR_THRESHOLD ? 'ready' : 'pulling'
+      if (next !== phase) setPhase(next)
+    }
+
+    function finishRefresh(ok: boolean) {
+      if (cancelled) return
+      setPhase(ok ? 'done' : 'error')
+      clearTimer()
+      timer = window.setTimeout(
+        () => {
+          if (cancelled) return
+          settle()
+        },
+        ok ? PTR_DONE_MS : PTR_ERROR_MS,
+      )
+    }
+
+    function onTouchEnd(event: TouchEvent) {
+      if (!tracking || touchId === null) return
+      if (Array.from(event.touches).some((item) => item.identifier === touchId)) return
+      const wasActive = active
+      const wasReady = phase === 'ready'
+      tracking = false
+      active = false
+      touchId = null
+      if (!wasActive) return
+      if (!wasReady) {
+        settle()
+        return
+      }
+      clearTimer()
+      setPull(PTR_HOLD)
+      setPhase('refreshing')
+      void refreshRef.current().then(finishRefresh, () => finishRefresh(false))
+    }
+
+    function onTouchCancel() {
+      if (!tracking) return
+      const wasActive = active
+      tracking = false
+      active = false
+      touchId = null
+      if (wasActive) settle()
+    }
+
+    window.addEventListener('touchstart', onTouchStart, { passive: true })
+    window.addEventListener('touchmove', onTouchMove, { passive: false })
+    window.addEventListener('touchend', onTouchEnd, { passive: true })
+    window.addEventListener('touchcancel', onTouchCancel, { passive: true })
+    return () => {
+      cancelled = true
+      clearTimer()
+      window.removeEventListener('touchstart', onTouchStart)
+      window.removeEventListener('touchmove', onTouchMove)
+      window.removeEventListener('touchend', onTouchEnd)
+      window.removeEventListener('touchcancel', onTouchCancel)
+      root.style.removeProperty('--ptr-pull')
+    }
+  }, [])
+
   function chooseTheme(next: ThemeId) {
     setTheme(next)
     document.documentElement.dataset.theme = next
@@ -132,8 +292,9 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
     }
   }
 
-  async function refresh() {
-    if (loading) return
+  async function refresh(): Promise<boolean> {
+    if (loadingRef.current) return false
+    loadingRef.current = true
     setLoading(true)
     try {
       const response = await fetch('/api/oil?refresh=1', { cache: 'no-store' })
@@ -143,9 +304,12 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
       }
       setData(payload)
       setError(null)
+      return true
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : '刷新失败')
+      return false
     } finally {
+      loadingRef.current = false
       setLoading(false)
     }
   }
@@ -211,9 +375,42 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
   const costVerb = impact?.direction === 'down' ? '少花' : '多花'
   const literVerb = impact?.direction === 'down' ? '多加' : '少加'
   const kmVerb = impact?.direction === 'down' ? '多跑' : '少跑'
+  const ptrLabel =
+    ptrPhase === 'ready'
+      ? '松开刷新'
+      : ptrPhase === 'refreshing'
+        ? '正在刷新…'
+        : ptrPhase === 'done'
+          ? '已刷新'
+          : ptrPhase === 'error'
+            ? '刷新失败'
+            : '下拉刷新'
 
   return (
-    <div className="app">
+    <div className="app" data-ptr={ptrPhase === 'idle' ? undefined : ptrPhase}>
+      <div
+        className="ptr"
+        role="status"
+        aria-live="polite"
+        aria-hidden={ptrPhase === 'idle' || ptrPhase === 'returning'}
+      >
+        <span className="ptr__pill">
+          <span className="ptr__ico" aria-hidden="true">
+            {ptrPhase === 'done' ? (
+              <Check size={14} strokeWidth={1.8} />
+            ) : ptrPhase === 'error' ? (
+              <X size={14} strokeWidth={1.8} />
+            ) : (
+              <RefreshCw
+                size={14}
+                strokeWidth={1.8}
+                className={ptrPhase === 'refreshing' ? 'is-spinning' : undefined}
+              />
+            )}
+          </span>
+          <span>{ptrLabel}</span>
+        </span>
+      </div>
       <header className="topbar">
         <div className="topbar__inner">
           <div className="brand">
