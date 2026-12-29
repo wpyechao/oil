@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -267,14 +268,28 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
 
   function chooseTheme(next: ThemeId) {
     const same = next === theme
-    setTheme(next)
-    document.documentElement.dataset.theme = next
-    if (!same) setThemeSwap((count) => count + 1)
-    try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, next)
-    } catch {
-      // 忽略存储失败
+    const apply = () => {
+      setTheme(next)
+      document.documentElement.dataset.theme = next
+      try {
+        window.localStorage.setItem(THEME_STORAGE_KEY, next)
+      } catch {
+        // 忽略存储失败
+      }
     }
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!same && !reduceMotion && typeof document.startViewTransition === 'function') {
+      try {
+        document.startViewTransition(() => {
+          flushSync(apply)
+        })
+        return
+      } catch {
+        // 视图过渡不可用时退回即时换肤 + 光刃
+      }
+    }
+    apply()
+    if (!same && !reduceMotion) setThemeSwap((count) => count + 1)
   }
 
   function chooseProvince(name: string) {

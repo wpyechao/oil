@@ -6105,6 +6105,80 @@ html[data-motion="paused"] .app *::after,
   }
 }
 
+/* Theme switch — view transition reveal: old skin stays put, new skin wipes in behind a diagonal light edge */
+
+@property --reveal-p {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: -12%;
+}
+
+:root {
+  --reveal-glow: var(--accent);
+}
+
+:root[data-theme="warm"] {
+  --reveal-glow: #ffffff;
+}
+
+:root[data-theme="mono"] {
+  --reveal-glow: #111111;
+}
+
+::view-transition-group(root) {
+  animation: none;
+}
+
+::view-transition-image-pair(root) {
+  animation: theme-reveal 720ms cubic-bezier(0.45, 0.05, 0.55, 0.95) both;
+  background: linear-gradient(
+    114deg,
+    transparent 0%,
+    transparent calc(var(--reveal-p) - 6%),
+    color-mix(in srgb, var(--reveal-glow) 30%, transparent) calc(var(--reveal-p) - 3%),
+    color-mix(in srgb, var(--reveal-glow) 78%, transparent) calc(var(--reveal-p) - 1%),
+    #ffffff calc(var(--reveal-p)),
+    color-mix(in srgb, var(--reveal-glow) 78%, transparent) calc(var(--reveal-p) + 1%),
+    color-mix(in srgb, var(--reveal-glow) 30%, transparent) calc(var(--reveal-p) + 3%),
+    transparent calc(var(--reveal-p) + 6%),
+    transparent 100%
+  );
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: theme-reveal 720ms cubic-bezier(0.45, 0.05, 0.55, 0.95) both;
+}
+
+::view-transition-new(root) {
+  mask-image: linear-gradient(
+    114deg,
+    #000 0%,
+    #000 calc(var(--reveal-p) - 3%),
+    transparent calc(var(--reveal-p) - 0.6%),
+    transparent 100%
+  );
+}
+
+::view-transition-old(root) {
+  mask-image: linear-gradient(
+    114deg,
+    transparent 0%,
+    transparent calc(var(--reveal-p) + 0.6%),
+    #000 calc(var(--reveal-p) + 3%),
+    #000 100%
+  );
+}
+
+@keyframes theme-reveal {
+  from {
+    --reveal-p: -12%;
+  }
+  to {
+    --reveal-p: 112%;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
