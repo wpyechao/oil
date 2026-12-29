@@ -64,6 +64,7 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
   const [loading, setLoading] = useState(false)
   const [now, setNow] = useState<number | null>(null)
   const [theme, setTheme] = useState<ThemeId>(DEFAULT_THEME)
+  const [themeSwap, setThemeSwap] = useState(0)
   const [provinceName, setProvinceName] = useState<string>(DEFAULT_PROVINCE)
   const [grade, setGrade] = useState<FuelGrade>('95')
   const [ptrPhase, setPtrPhase] = useState<PtrPhase>('idle')
@@ -265,8 +266,10 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
   }, [])
 
   function chooseTheme(next: ThemeId) {
+    const same = next === theme
     setTheme(next)
     document.documentElement.dataset.theme = next
+    if (!same) setThemeSwap((count) => count + 1)
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, next)
     } catch {
@@ -388,6 +391,7 @@ export default function OilDashboard({ initialData, initialError }: OilDashboard
 
   return (
     <div className="app" data-ptr={ptrPhase === 'idle' ? undefined : ptrPhase}>
+      {themeSwap > 0 ? <div key={themeSwap} className="theme-sweep" aria-hidden="true" /> : null}
       <div
         className="ptr"
         role="status"
